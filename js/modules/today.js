@@ -1,0 +1,220 @@
+'use strict';
+/* ============ 今日（家属驾驶舱） ============ */
+Routes.today = { title: '微光同行护理台', tab: 'today', render: renderToday };
+
+function renderToday() {
+  const t = todayStr();
+  const p = S.patient || {};
+  const ap = activePhase();
+  const name = p.name ? p.name : '';
+  let html = '';
+
+  /* 使用指南入口（顶栏"胶友互助·病友群工具"下方） */
+  html += '<div style="margin:-2px 0 10px"><span class="chip amber" data-act="showHelp" style="cursor:pointer">📖 使用指南 · 3分钟上手（点开看）</span></div>';
+
+  /* 问候 */
+  html += '<div class="hello"><div class="av">' + (name ? '🌟' : '👋') + '</div><div class="who">' +
+    '<b>' + greeting() + (name ? '，' + esc(name) + '家属' : '') + '</b>' +
+    '<div class="sub">' + fmtDate(t) + ' ' + weekday(t) + ' · 第' + Math.ceil((new Date(t) - new Date(t.slice(0, 4) + '-01-01')) / 864e5 + 1) + '天</div></div></div>';
+  if (ap) {
+    let extra = '';
+    if (ap.cycleDays && ap.start) { const el = daysBetween(ap.start, t) + 1; extra = ' · 第' + Math.ceil(el / ap.cycleDays) + '周期第' + (((el - 1) % ap.cycleDays) + 1) + '天'; }
+    else if (ap.start) extra = ' · 第' + (daysBetween(ap.start, t) + 1) + '天';
+    html += '<div style="margin:-4px 0 12px"><span class="chip amber">🗂 当前阶段：' + esc(ap.name) + esc(extra) + '</span></div>';
+  }
+
+  /* 急症速查入口 */
+  html += '<div style="margin:-2px 0 12px"><button class="btn block" style="background:#fff;color:var(--danger);border:1.5px solid var(--danger);box-shadow:none" data-act="emgOpen">🚨 突发情况怎么办（急救速查）</button></div>';
+
+  /* 🔔 提醒中心：倒数提醒 + 药品余量预警（首页靠上集中区） */
+  const cdItems = [];
+  S.dates.forEach(d => { const n = nextOccurDate(d); if (n) cdItems.push({ next: n, label: esc(d.title), view: 'dates' }); });
+  S.memos.forEach(m => { const n = memoNextDate(m); if (n) cdItems.push({ next: n, label: '📝 ' + esc(m.title) + '（第' + memoRoundNo(m) + '轮）', view: 'memos' }); });
+  medStockAlerts().forEach(a => cdItems.push({ stock: true, urgent: a.urgent, label: esc(a.text), view: 'meds' }));
+  cdItems.sort((a, b) => (b.stock ? 1 : 0) - (a.stock ? 1 : 0) || a.next.localeCompare(b.next));
+  const dts = cdItems.slice(0, 6);
+  if (dts.length) {
+    html += card('⏰ 提醒中心 <span class="tiny muted">倒数 · 药品余量</span>', '<div class="chips-scroll">' + dts.map(d => {
+      const left = daysBetween(t, d.next);
+      const cls = d.stock ? (d.urgent ? 'red' : 'amber') : left < 0 ? '' : left <= 3 ? 'red' : left <= 7 ? 'amber' : '';
+      return '<span class="chip ' + cls + '" data-act="goto" data-view="' + d.view + '">' + d.label + (d.stock ? '' : ' · ' + (left < 0 ? '已过' + (-left) + '天' : left === 0 ? '就是今天' : left + '天后')) + '</span>';
+    }).join('') + '</div>');
+  }
+
+  /* 初始化引导 */
+  if (!name) {
+    html += card('👋 欢迎使用微光同行护理台',
+      '<p class="small muted" style="margin:0 0 8px">这是为胶质瘤病友家庭打造的免费互助工具，所有数据<b>仅保存在本机</b>。三步开始：</p>' +
+      '<div class="setrow" data-act="qaProfile"><span class="ic">1️⃣</span><div class="bd"><div class="tt">完善患者档案</div><div class="sub">诊断、分子分型、过敏史——就医时一键可查</div></div><span class="ar">›</span></div>' +
+      '<div class="setrow" data-act="qaPhases"><span class="ic">2️⃣</span><div class="bd"><div class="tt">创建治疗阶段</div><div class="sub">手术期 / 放化疗期 / 化疗周期，可自定义</div></div><span class="ar">›</span></div>' +
+      '<div class="setrow" data-act="qaLab"><span class="ic">3️⃣</span><div class="bd"><div class="tt">拍一张化验单试试</div><div class="sub">拍照自动识别血象，异常自动提醒</div></div><span class="ar">›</span></div>');
+  }
+
+  /* 健康预警：取最近一条有预警的检查记录 */
+  const labsDesc = [...S.labs].sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
+  let warnRec = null, warnAn = null;
+  for (const r of labsDesc) {
+    const an = analyzeLab(r);
+    if (an.alerts.length) { warnRec = r; warnAn = an; break; }
+  }
+  if (warnRec) {
+    const tops = warnAn.alerts.filter(a => a.level !== 'info').concat(warnAn.alerts.filter(a => a.level === 'info')).slice(0, 3);
+    html += card('🔔 健康预警 <span class="tiny muted">来自' + fmtDay(warnRec.date) + '检查</span>',
+      tops.map(a => '<div class="alert ' + a.level + '"><span class="em">' + (a.level === 'danger' ? '🚨' : a.level === 'warn' ? '⚠️' : '💡') + '</span><div><b>' + esc(a.title) + '</b>' + esc(a.advice).slice(0, 80) + (a.advice.length > 80 ? '…' : '') + '</div></div>').join('') +
+      '<div class="small" style="text-align:right"><span class="card-a link" data-act="goto" data-view="labs">查看检查记录 ›</span></div>');
+  }
+
+  /* 今日照护贴士 */
+  html += todayTipCard();
+
+  /* 今日用药 */
+  const plan = todayMedPlan();
+  html += card('💊 今日用药 <span class="tiny muted">' + plan.filter(x => x.status === 'taken').length + '/' + plan.length + ' 已服</span>', plan.length ?
+    plan.map(x => {
+      const done = x.status === 'taken';
+      return '<div class="item" data-act="medTakeSheet" data-id="' + x.m.id + '" data-time="' + x.time + '" style="padding:9px 0">' +
+        '<span class="ic">💊</span><div class="bd"><div class="tt">' + esc(x.m.name) + ' <span class="tiny muted">' + esc(x.m.dose || '') + '</span></div>' +
+        '<div class="sub">' + x.time + (x.m.purpose ? ' · ' + esc(x.m.purpose) : '') + '</div></div>' +
+        '<button class="chip ' + (done ? 'green' : '') + '" data-act="medQuickTake" data-id="' + x.m.id + '" data-time="' + x.time + '">' + (done ? '✓ 已服' : '服用') + '</button></div>';
+    }).join('') : emptyBox('💊', '还没有添加药品，去"记录→用药管理"添加', '<button class="btn mini ghost" data-act="goto" data-view="meds">去添加</button>'),
+    '<span class="card-a link" data-act="goto" data-view="meds">全部 ›</span>');
+
+  /* 今日日程 */
+  const ck = S.checkins[t] || {};
+  const sched = (S.schedule || []).filter(x => x.on !== false).sort((a, b) => a.time.localeCompare(b.time));
+  html += card('🗓 今日日程 <span class="tiny muted">' + Object.keys(ck).length + '/' + sched.length + ' 完成</span>',
+    sched.length ? sched.map(x => {
+      const done = !!ck[x.id];
+      return '<div class="item" data-act="ckSched" data-id="' + x.id + '" style="padding:8px 0">' +
+        '<span class="ic">' + (x.icon || '📌') + '</span><div class="bd"><div class="tt" style="' + (done ? 'text-decoration:line-through;opacity:.55' : '') + '">' + esc(x.title) + '</div></div>' +
+        '<span class="rt">' + x.time + (done ? ' · ✓' : '') + '</span></div>';
+    }).join('') : emptyBox('🗓', '在"患者端→今日日程"里添加吃饭吃药睡觉提醒'),
+    '<span class="card-a link" data-act="goto" data-view="patient">编辑 ›</span>');
+
+  /* 倒数日 */
+  /* 快速记录 */
+  html += '<div class="sec-title">快速记录</div><div class="qgrid">' +
+    [['🩸', '化验血象', 'qaLab'], ['🌡️', '体温血压', 'qaVitals'], ['⚡', '记症状', 'qaSymptom'], ['💊', '吃药打卡', 'gotoMeds'],
+    ['💰', '记花费', 'qaCost'], ['🏥', '门诊/住院', 'qaVisit'], ['📝', '备忘', 'qaMemo'], ['📸', '拍照存档', 'qaFile']]
+      .map(q => '<div class="q" data-act="' + q[2] + '"><i>' + q[0] + '</i>' + q[1] + '</div>').join('') + '</div>';
+
+  /* 最新动态 */
+  const feed = [];
+  S.timeline.forEach(x => feed.push({ d: x.date + (x.time || ''), ic: '🏥', txt: x.title, sub: (x.type || '') + (x.hospital ? ' · ' + x.hospital : ''), act: 'goto', view: 'timeline' }));
+  S.symptoms.forEach(x => { const pr = SYMPTOM_PRESETS.find(y => y.id === x.type) || { icon: '✍️', name: x.type }; feed.push({ d: x.date + (x.time || ''), ic: pr.icon, txt: pr.name + (x.sev ? '（' + '●'.repeat(x.sev) + '）' : ''), sub: x.desc || '', act: 'goto', view: 'symptoms' }); });
+  labsDesc.forEach(x => feed.push({ d: x.date + (x.time || ''), ic: '🩸', txt: x.type + '：' + labSummaryText(x), raw: true, sub: '', act: 'goto', view: 'labs' }));
+  S.costs.forEach(x => feed.push({ d: x.date, ic: '💰', txt: x.cat + ' ¥' + (+x.amount).toLocaleString(), sub: x.note || '', act: 'goto', view: 'costs' }));
+  feed.sort((a, b) => b.d.localeCompare(a.d));
+  if (feed.length) {
+    html += '<div class="sec-title">最新动态</div>' + card('', '<div class="tline">' + feed.slice(0, 6).map(f =>
+      '<li data-act="' + f.act + '" data-view="' + f.view + '" style="cursor:pointer"><span class="dt">' + fmtDay(f.d.slice(0, 10)) + '</span><div class="bd">' + (f.raw ? '<b style="font-size:13px">' + f.ic + ' ' + f.txt + '</b>' : '<b style="font-size:13px">' + f.ic + ' ' + esc(f.txt) + '</b>') + (f.sub ? '<div class="muted tiny">' + esc(f.sub) + '</div>' : '') + '</div></li>').join('') + '</div>');
+  }
+  return html;
+}
+
+Actions.goto = el => go(el.dataset.view);
+Actions.gotoMeds = () => go('meds');
+Actions.ckSched = el => {
+  const t = todayStr();
+  S.checkins[t] = S.checkins[t] || {};
+  const id = el.dataset.id;
+  if (S.checkins[t][id]) delete S.checkins[t][id]; else S.checkins[t][id] = true;
+  save(); render();
+};
+Actions.medQuickTake = (el, e) => {
+  e.stopPropagation();
+  const id = el.dataset.id, time = el.dataset.time, t = todayStr();
+  const m = byId(S.meds, id);
+  const i = S.medLogs.findIndex(l => l.medId === id && l.date === t && l.time === time);
+  if (i > -1 && S.medLogs[i].status === 'taken') {
+    S.medLogs.splice(i, 1);
+    adjustStock(m, m && m.perDose ? m.perDose : 1); /* 取消打卡，余量加回 */
+  } else {
+    if (i > -1) S.medLogs.splice(i, 1);
+    S.medLogs.push({ id: uid(), medId: id, date: t, time, status: 'taken', at: Date.now() });
+    adjustStock(m, m && m.perDose ? -m.perDose : -1); /* 打卡服药，余量扣减 */
+    toast('已记录服药 ✓');
+  }
+  save(); render();
+  return false;
+};
+Actions.medTakeSheet = el => {
+  const id = el.dataset.id, time = el.dataset.time, t = todayStr();
+  const m = byId(S.meds, id);
+  if (!m) return;
+  const cur = S.medLogs.find(l => l.medId === id && l.date === t && l.time === time);
+  openSheet('<div class="sheet-head"><b>' + esc(m.name) + ' · ' + time + '</b><button type="button" class="xbtn" data-act="modalClose">✕</button></div><div class="pad">' +
+    [['taken', '✓ 已服用', 'btn'], ['missed', '✗ 漏服了', 'btn danger'], ['skip', '⊘ 医嘱停用/跳过', 'btn plain'], ['del', '清除此条记录', 'btn plain']]
+    .map(x => '<button class="' + x[2] + ' block" style="margin-bottom:9px" data-act="medSetStatus" data-id="' + id + '" data-time="' + time + '" data-st="' + x[0] + '">' + x[1] + '</button>').join('') +
+    (cur ? '<p class="small muted center">当前状态：' + ({ taken: '已服用', missed: '漏服', skip: '跳过' }[cur.status] || '') + '</p>' : '') + '</div>');
+};
+Actions.medSetStatus = el => {
+  const id = el.dataset.id, time = el.dataset.time, st = el.dataset.st, t = todayStr();
+  const m = byId(S.meds, id);
+  const i = S.medLogs.findIndex(l => l.medId === id && l.date === t && l.time === time);
+  const wasTaken = i > -1 && S.medLogs[i].status === 'taken';
+  if (st === 'del') { if (i > -1) S.medLogs.splice(i, 1); }
+  else {
+    if (i > -1) S.medLogs.splice(i, 1);
+    S.medLogs.push({ id: uid(), medId: id, date: t, time, status: st, at: Date.now() });
+  }
+  if (m && wasTaken !== (st === 'taken')) adjustStock(m, st === 'taken' ? -(m.perDose || 1) : (m.perDose || 1));
+  closeModal(); save(); render();
+};
+
+/* ---------- 快速记录入口 ---------- */
+Actions.qaProfile = () => { go('settings'); setTimeout(() => { Actions.profileEdit && Actions.profileEdit(); }, 60); };
+Actions.qaPhases = () => go('phases');
+Actions.qaLab = () => { go('labs'); setTimeout(() => Actions.labNew && Actions.labNew(), 60); };
+Actions.qaVitals = () => { go('labs'); setTimeout(() => Actions.labVitals && Actions.labVitals(), 60); };
+Actions.qaSymptom = () => { go('symptoms'); setTimeout(() => Actions.symNew && Actions.symNew(), 60); };
+Actions.qaCost = () => { go('costs'); setTimeout(() => Actions.costNew && Actions.costNew(), 60); };
+Actions.qaVisit = () => { go('timeline'); setTimeout(() => Actions.tlNew && Actions.tlNew(), 60); };
+Actions.qaMemo = () => { go('memos'); setTimeout(() => Actions.memoNew && Actions.memoNew(), 60); };
+Actions.qaFile = () => { go('files'); setTimeout(() => Actions.fileNew && Actions.fileNew(), 60); };
+
+/* 供今日页调用 */
+function labSummaryText(rec) {
+  const prefer = ['WBC', 'NEUT', 'PLT', 'HGB', 'ALT', 'TEMP', 'BP_SYS'];
+  const parts = [];
+  const items = rec.items || {};
+  const abnorm = Object.keys(items).filter(k => REF[k] && statusOf(k, items[k]) && statusOf(k, items[k]).dir !== 'ok');
+  const keys = (abnorm.length ? abnorm : []).concat(prefer.filter(k => items[k] != null && !abnorm.includes(k))).slice(0, 3);
+  for (const k of keys) {
+    const st = statusOf(k, items[k]);
+    parts.push(REF[k].name.replace('#', '').replace('%', '%') + ' ' + items[k] + (st && st.text ? '<span class="st-' + st.level + '">' + st.text + '</span>' : ''));
+  }
+  return parts.join(' · ') || '已录入';
+}
+
+/* ---------- 今日照护贴士（按周期状态与最近血象联动挑选） ---------- */
+function todayTipCard() {
+  const t = todayStr();
+  let phase = 'always';
+  const cm = S.meds.find(m => m.active !== false && m.cycle && medCycleInfo(m, t));
+  if (cm) phase = medCycleInfo(cm, t).on ? 'onDose' : 'offDose';
+  let low = false;
+  const labsDesc = [...S.labs].sort((a, b) => b.date.localeCompare(a.date));
+  if (labsDesc[0]) {
+    const it = labsDesc[0].items || {};
+    const s1 = statusOf('NEUT', it.NEUT), s2 = statusOf('PLT', it.PLT);
+    if ((s1 && s1.dir !== 'ok') || (s2 && s2.dir !== 'ok')) low = true;
+  }
+  let pool = CARE_TIPS.filter(x => x.w === phase || x.w === 'always');
+  if (low) pool = CARE_TIPS.filter(x => x.w === 'lowBlood').concat(pool);
+  const tip = pool[Math.floor(Date.now() / 864e5) % pool.length];
+  return card('💡 今日照护贴士 <span class="tiny muted">' + (phase === 'onDose' ? '服药期' : phase === 'offDose' ? '休药期' : '') + (low ? ' · 血象偏低' : '') + '</span>',
+    '<div class="alert info" style="margin-bottom:0"><span class="em">' + tip.icon + '</span><div><b>' + esc(tip.t) + '</b>' + esc(tip.x) + '</div></div>',
+    '<span class="card-a link" data-act="goto" data-view="knowledge">更多知识 ›</span>');
+}
+/* ---------- 急症速查 ---------- */
+Actions.emgOpen = () => {
+  openSheet('<div class="sheet-head"><b>🚨 突发情况速查</b><button type="button" class="xbtn" data-act="modalClose">✕</button></div><div class="pad">' +
+    '<p class="tiny muted" style="margin:0 0 10px">保持冷静，按条目处理；红色为拨打120的红线。依据dGRE指南（2025）与急救常识整理，不能替代专业急救指导。</p>' +
+    EMERGENCY_STEPS.map(s =>
+      '<div style="background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px">' +
+      '<b style="font-size:15px">' + s.icon + ' ' + esc(s.t) + '</b>' +
+      '<div class="small" style="margin-top:6px;line-height:1.7">' + s.dos.map(d => '<div>✅ ' + esc(d) + '</div>').join('') + '</div>' +
+      '<div class="small" style="margin-top:4px;line-height:1.7;color:var(--warn)">' + s.donts.map(d => '<div>⛔ ' + esc(d) + '</div>').join('') + '</div>' +
+      '<div class="alert danger" style="margin:8px 0 0"><span class="em">📞</span><div>' + esc(s.call) + '</div></div></div>').join('') + '</div>');
+};
