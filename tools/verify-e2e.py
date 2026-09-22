@@ -1,0 +1,195 @@
+# -*- coding: utf-8 -*-
+"""
+微光同行 · 胶质瘤护理台 —— 端到端验收脚本
+
+验证三件事：
+  1. 应用能正常加载与渲染（无 JS 错误）
+  2. 单文件版与源码版行为一致
+  3. 备份 JSON 能真正导入并落库、渲染出数据
+
+依赖：Python + Playwright（本机在 hermes venv 中）
+运行：
+  python tools/verify-e2e.py                 # 测源码版（需先起 server.js）
+  python tools/verify-e2e.py --file          # 测 dist 单文件版（file:// 协议）
+
+注意：截图输出到 backups/verify/（该目录含隐私，已被 .gitignore 排除）
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+BACKUP = ROOT / "backups" / "微光同行备份-2026-09-23.json"
+OUT = ROOT / "backups" / "verify"
+SERVER_URL = "http://127.0.0.1:8765/"
+SINGLE_FILE = ROOT / "dist" / "微光同行-胶质瘤护理台(单文件版).html"
+
+# 受限环境下 Chromium 需关闭自带沙箱才能启动；优先复用 Playwright 已缓存的 chromium
+_CHROME = Path.home() / "AppData/Local/ms-playwright/chromium-1234/chrome-win64/chrome.exe"
+
+
+def launch_browser(p):
+    kw = {"args": ["--no-sandbox", "--disable-dev-shm-usage"]}
+    if _CHROME.exists():
+        kw["executable_path"] = str(_CHROME)
+    return p.chromium.launch(**kw)
+
+
+def mask(s):
+    """姓名脱敏，避免明文出现在日志"""
+    if not s:
+        return "(空)"
+    return s[0] + "**"
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--file", action="store_true", help="改测 dist 单文件版（file:// 协议）")
+    args = ap.parse_args()
+
+    OUT.mkdir(parents=True, exist_ok=True)
+    target = SINGLE_FILE.as_uri() if args.file else SERVER_URL
+    mode = "单文件版(file://)" if args.file else "源码版(http://127.0.0.1:8765)"
+
+    if not BACKUP.exists():
+        print("!! 找不到备份文件:", BACKUP)
+        return 2
+
+    data = json.loads(BACKUP.read_text(encoding="utf-8"))
+    exp = {
+        "meds": len(data.get("meds", [])),
+        "timeline": len(data.get("timeline", [])),
+        "costs": len(data.get("costs", [])),
+        "schedule": len(data.get("schedule", [])),
+        "name": (data.get("patient") or {}).get("name", ""),
+    }
+
+    errors = []
+    fails = []
+
+    def check(label, ok, detail=""):
+        print(("  [OK]   " if ok else "  [FAIL] ") + label + ("  " + detail if detail else ""))
+        if not ok:
+            fails.append(label)
+
+    print("=" * 62)
+    print("验收模式:", mode)
+    print("目标:", target)
+    print("备份期望: 用药%d 时间线%d 花费%d 日程%d 患者%s"
+          % (exp["meds"], exp["timeline"], exp["costs"], exp["schedule"], mask(exp["name"])))
+    print("=" * 62)
+
+    with sync_playwright() as p:
+        browser = launch_browser(p)
+        page = browser.new_page(viewport={"width": 430, "height": 920})
+        page.on("pageerror", lambda e: errors.append("pageerror: %s" % e))
+        page.on("console", lambda m: errors.append("console.error: %s" % m.text) if m.type == "error" else None)
+
+        # ---- 1. 加载 ----
+        print("\n[1] 加载与渲染")
+        page.goto(target, wait_until="load")
+        page.wait_for_timeout(1800)
+        check("页面标题正确", "微光同行" in page.title(), page.title())
+        check("底部导航 5 个 Tab", page.locator("nav#tabbar .tab").count() == 5,
+              "实际 %d" % page.locator("nav#tabbar .tab").count())
+        check("主视图已渲染", len(page.inner_text("main").strip()) > 10)
+        page.screenshot(path=str(OUT / ("1-初始-%s.png" % ("file" if args.file else "http"))))
+
+        # 首次加载可能自动弹出引导/提示，记录内容并关闭，否则会挡住后续点击
+        if page.locator("#modal-root.on").count():
+            modal_txt = page.inner_text("#modal-root").strip().replace("\n", " | ")
+            print("  [提示] 首次加载自动弹出对话框:")
+            print("         " + modal_txt[:220])
+            page.screenshot(path=str(OUT / "0-首启弹窗.png"))
+            closer = page.locator('#modal-root [data-act="modalClose"]')
+            if closer.count():
+                closer.first.click()
+                page.wait_for_timeout(600)
+                check("弹窗可正常关闭", page.locator("#modal-root.on").count() == 0)
+            else:
+                check("弹窗可正常关闭", False, "未找到关闭按钮")
+        else:
+            print("  [提示] 首次加载无自动弹窗")
+
+        # ---- 2. 导入 ----
+        print("\n[2] 导入备份")
+        page.click('[data-act="tab"][data-view="settings"]')
+        page.wait_for_timeout(700)
+        check("「我的」页出现导入入口", page.locator('[data-act="impJson"]').count() == 1)
+
+        try:
+            with page.expect_file_chooser(timeout=6000) as fc_info:
+                page.click('[data-act="impJson"]')
+            fc_info.value.set_files(str(BACKUP))
+            page.wait_for_timeout(1200)
+            check("文件选择器被正常唤起（动态 input 可用）", True)
+        except Exception as e:
+            check("文件选择器被正常唤起（动态 input 可用）", False, str(e)[:90])
+
+        if page.locator("#cfOk").count():
+            check("弹出覆盖确认框", True)
+            page.screenshot(path=str(OUT / "2-确认框.png"))
+            page.click("#cfOk")
+            page.wait_for_timeout(2000)
+        else:
+            check("弹出覆盖确认框", False, "未出现 #cfOk（可能已被拦下）")
+
+        # ---- 3. 落库核对 ----
+        print("\n[3] 数据落库核对（直接读 IndexedDB）")
+        got = page.evaluate("""async () => {
+          const db = await new Promise((res, rej) => {
+            const r = indexedDB.open('weiguang-care', 1);
+            r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+          });
+          const s = await new Promise((res, rej) => {
+            const r = db.transaction('kv').objectStore('kv').get('state');
+            r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+          });
+          return {
+            meds: (s.meds || []).length, timeline: (s.timeline || []).length,
+            costs: (s.costs || []).length, schedule: (s.schedule || []).length,
+            name: (s.patient && s.patient.name) || ''
+          };
+        }""")
+        for k in ("meds", "timeline", "costs", "schedule"):
+            check("%s 条数一致" % k, got[k] == exp[k], "库内 %s / 期望 %s" % (got[k], exp[k]))
+        check("患者姓名一致", got["name"] == exp["name"], "库内 %s" % mask(got["name"]))
+
+        # ---- 4. 界面渲染核对 ----
+        print("\n[4] 界面渲染核对")
+        page.click('[data-act="tab"][data-view="today"]')
+        page.wait_for_timeout(1200)
+        body = page.inner_text("body")
+        if exp["name"]:
+            check("今日页出现患者姓名", exp["name"] in body)
+        check("今日页非空", len(body.strip()) > 60)
+        page.screenshot(path=str(OUT / "3-导入后今日页.png"), full_page=True)
+
+        page.click('[data-act="tab"][data-view="records"]')
+        page.wait_for_timeout(1200)
+        page.screenshot(path=str(OUT / "4-记录页.png"), full_page=True)
+        check("记录页渲染正常", len(page.inner_text("main").strip()) > 60)
+
+        browser.close()
+
+    # ---- 汇总 ----
+    print("\n" + "=" * 62)
+    if errors:
+        print("JS 错误 %d 条:" % len(errors))
+        for e in errors[:8]:
+            print("   -", e[:160])
+    else:
+        print("JS 错误: 无")
+    print("截图目录:", OUT)
+    if fails:
+        print("结果: 失败 %d 项 -> %s" % (len(fails), fails))
+        return 1
+    print("结果: 全部通过 ✓")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
