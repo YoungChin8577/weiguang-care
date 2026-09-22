@@ -16,6 +16,7 @@
 """
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -25,7 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BACKUP = ROOT / "backups" / "微光同行备份-2026-09-23.json"
 OUT = ROOT / "backups" / "verify"
 SERVER_URL = "http://127.0.0.1:8765/"
-SINGLE_FILE = ROOT / "dist" / "微光同行-胶质瘤护理台(单文件版).html"
+SINGLE_FILE = ROOT / "dist" / "微光同行-胶友护理台(单文件版).html"
 
 # 受限环境下 Chromium 需关闭自带沙箱才能启动；优先复用 Playwright 已缓存的 chromium
 _CHROME = Path.home() / "AppData/Local/ms-playwright/chromium-1234/chrome-win64/chrome.exe"
@@ -172,6 +173,16 @@ def main():
         page.wait_for_timeout(1200)
         page.screenshot(path=str(OUT / "4-记录页.png"), full_page=True)
         check("记录页渲染正常", len(page.inner_text("main").strip()) > 60)
+
+        # ---- 5. 版本标识 ----
+        print("\n[5] 版本标识（发群分发时用于辨认版本）")
+        page.click('[data-act="tab"][data-view="settings"]')
+        page.wait_for_timeout(900)
+        stext = page.inner_text("main")
+        m = re.search(r"V\d+\.\d+", stext)
+        check("「我的」页显示版本号", bool(m), m.group(0) if m else "未找到 Vx.y")
+        check("品牌名已统一为「胶友护理台」", "胶友护理台" in stext and "胶质瘤患者护理台" not in stext)
+        page.screenshot(path=str(OUT / "5-关于页版本.png"))
 
         browser.close()
 

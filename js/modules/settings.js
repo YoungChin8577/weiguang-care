@@ -25,8 +25,8 @@ function renderSettings() {
     '<label class="fldswitch" style="margin:0"><span style="font-size:14.5px;font-weight:600">🔍 大字模式（放大12%）</span><input type="checkbox" class="sw" data-act="bigFont" ' + (S.settings.bigFont ? 'checked' : '') + '></label>');
   html += '<div class="sec-title">关于</div>';
   html += card('',
-    '<div style="text-align:center;padding:6px 0 10px"><div style="font-size:34px">🌟</div><b style="font-size:16px">微光同行 · 胶质瘤患者护理台</b>' +
-    '<div class="tiny muted" style="margin-top:4px">v1.0 · <span class="chip amber" style="font-size:10px">胶友互助 · 微光同行病友群工具</span></div></div>' +
+    '<div style="text-align:center;padding:6px 0 10px"><div style="font-size:34px">🌟</div><b style="font-size:16px">' + esc(APP_NAME) + '</b>' +
+    '<div class="tiny muted" style="margin-top:4px">' + esc(APP_VERSION) + ' · <span class="chip amber" style="font-size:10px">' + esc(APP_BRAND) + '</span></div></div>' +
     '<div class="setrow" data-act="showHelp"><span class="ic">📖</span><div class="bd"><div class="tt">使用指南</div><div class="sub">手机怎么用、数据在哪、OCR是什么</div></div><span class="ar">›</span></div>' +
     '<div class="setrow" data-act="showDisclaimer"><span class="ic">⚖️</span><div class="bd"><div class="tt">隐私与免责声明</div><div class="sub">数据仅存本机；不构成医疗建议</div></div><span class="ar">›</span></div>');
   return html;

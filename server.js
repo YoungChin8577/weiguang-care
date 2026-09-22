@@ -1,4 +1,4 @@
-// 微光同行 · 胶质瘤护理台 - 本地静态服务器（手机可通过局域网访问）
+// 微光同行 · 胶友护理台 - 本地静态服务器（手机可通过局域网访问）
 const http = require('http'), fs = require('fs'), path = require('path');
 const root = __dirname;
 const PORT = process.env.PORT || 8765;
@@ -30,7 +30,7 @@ http.createServer((req, res) => {
     res.end(d);
   });
 }).listen(PORT, () => {
-  console.log('微光同行 · 胶质瘤护理台已启动');
+  console.log('微光同行 · 胶友护理台已启动');
   console.log('本机访问: http://localhost:' + PORT);
   require('os').networkInterfaces();
   const os = require('os'), nets = os.networkInterfaces();

@@ -6,9 +6,11 @@
 <meta name="theme-color" content="#0e7c6b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="微光同行护理台">
-<title>微光同行 · 胶质瘤护理台</title>
+<title>微光同行 · 胶友护理台</title>
+<!-- 内联图标：单文件版必须用 data URI，否则离线/换目录时缺资源（构建脚本会拦截外链残留） -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e7c6b'/%3E%3Cpath d='M32 12l4.6 15.4L52 32l-15.4 4.6L32 52l-4.6-15.4L12 32l15.4-4.6z' fill='%23ffffff'/%3E%3C/svg%3E">
 <style>
-/* ============ 微光同行 · 胶质瘤护理台 样式 ============ */
+/* ============ 微光同行 · 胶友护理台 样式 ============ */
 :root{
   --bg:#f4f7f6; --card:#ffffff; --ink:#1f2937; --muted:#6b7280; --line:#e7ebe9;
   --primary:#0e7c6b; --primary-dark:#0a5f52; --primary-soft:#e2f2ef;
@@ -303,11 +305,16 @@ input.sw:checked::after{left:21px}
 <div id="printArea"></div>
 <script>
 'use strict';
-/* ============ 微光同行 · 胶质瘤护理台 · 核心框架 ============ */
+/* ============ 微光同行 · 胶友护理台 · 核心框架 ============ */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+/* ---------- 版本与品牌（唯一版本源，发版时只改这里） ---------- */
+const APP_VERSION = 'V1.5';
+const APP_NAME = '微光同行 · 胶友护理台';
+const APP_BRAND = '胶友互助 · 微光同行病友群工具';
 
 /* ---------- 日期工具 ---------- */
 const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
@@ -3528,8 +3535,8 @@ function renderSettings() {
     '<label class="fldswitch" style="margin:0"><span style="font-size:14.5px;font-weight:600">🔍 大字模式（放大12%）</span><input type="checkbox" class="sw" data-act="bigFont" ' + (S.settings.bigFont ? 'checked' : '') + '></label>');
   html += '<div class="sec-title">关于</div>';
   html += card('',
-    '<div style="text-align:center;padding:6px 0 10px"><div style="font-size:34px">🌟</div><b style="font-size:16px">微光同行 · 胶质瘤患者护理台</b>' +
-    '<div class="tiny muted" style="margin-top:4px">v1.0 · <span class="chip amber" style="font-size:10px">胶友互助 · 微光同行病友群工具</span></div></div>' +
+    '<div style="text-align:center;padding:6px 0 10px"><div style="font-size:34px">🌟</div><b style="font-size:16px">' + esc(APP_NAME) + '</b>' +
+    '<div class="tiny muted" style="margin-top:4px">' + esc(APP_VERSION) + ' · <span class="chip amber" style="font-size:10px">' + esc(APP_BRAND) + '</span></div></div>' +
     '<div class="setrow" data-act="showHelp"><span class="ic">📖</span><div class="bd"><div class="tt">使用指南</div><div class="sub">手机怎么用、数据在哪、OCR是什么</div></div><span class="ar">›</span></div>' +
     '<div class="setrow" data-act="showDisclaimer"><span class="ic">⚖️</span><div class="bd"><div class="tt">隐私与免责声明</div><div class="sub">数据仅存本机；不构成医疗建议</div></div><span class="ar">›</span></div>');
   return html;

@@ -1,9 +1,14 @@
 'use strict';
-/* ============ 微光同行 · 胶质瘤护理台 · 核心框架 ============ */
+/* ============ 微光同行 · 胶友护理台 · 核心框架 ============ */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+/* ---------- 版本与品牌（唯一版本源，发版时只改这里） ---------- */
+const APP_VERSION = 'V1.5';
+const APP_NAME = '微光同行 · 胶友护理台';
+const APP_BRAND = '胶友互助 · 微光同行病友群工具';
 
 /* ---------- 日期工具 ---------- */
 const WEEK = ['日', '一', '二', '三', '四', '五', '六'];

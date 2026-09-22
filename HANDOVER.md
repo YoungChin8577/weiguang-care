@@ -18,7 +18,7 @@
 
 **混用就会出现「数据不见了」。** 两条硬规则：
 
-1. **认准一个入口，长期不换。** 现在推荐：双击 `dist/微光同行-胶质瘤护理台(单文件版).html`。
+1. **认准一个入口，长期不换。** 现在推荐：双击 `dist/微光同行-胶友护理台(单文件版).html`。
 2. **换设备/换浏览器/换方式之前，先「我的 → 导出全部数据」备份。**
 
 实测确认：因为是 `file://` 统一 origin，把 HTML 文件**换个目录放，双击后仍能看到原数据**（前提是同一个浏览器）。
@@ -37,7 +37,7 @@
 |---|---|
 | 形态 | 纯前端单页应用，Vanilla JS，**零运行时依赖、零上传** |
 | 源码 | `js/`（core/data/charts/ocr/app）+ `js/modules/`（13 个业务模块）+ `css/style.css` |
-| 构建 | `node build.mjs` → 把 CSS/JS 内联进单文件，产出 `dist/微光同行-胶质瘤护理台(单文件版).html`（234 KB） |
+| 构建 | `node build.mjs` → 把 CSS/JS 内联进单文件，产出 `dist/微光同行-胶友护理台(单文件版).html`（235 KB） |
 | 存储 | IndexedDB 库 `weiguang-care`，store `kv`（状态）+ `snaps`（存档快照）；失败自动降级 localStorage |
 | 本地服务 | `server.js`（Node，默认 8765，含局域网 IP 提示与 `/__save` 测试上传端点） |
 | OCR | 双引擎：PaddleOCR 主 + Tesseract.js 备；首次需联网下载 20~40 MB 模型，之后可离线 |
@@ -50,20 +50,20 @@
 ```
 胶友护理台/
 ├─ index.html                    # 开发版入口（引用外链 css/js）
-├─ build.mjs                     # 构建脚本 → 产出 dist 单文件版
+├─ build.mjs                     # 构建脚本 → 产出 dist 单文件版；--check 做防漂移校验
 ├─ server.js                     # 本地静态服务（8765）
 ├─ 启动护理台.bat                # 双击启动：优先 node，回退 python
 ├─ css/style.css
 ├─ js/
-│  ├─ core.js  data.js  charts.js  ocr.js  app.js
+│  ├─ core.js  data.js  charts.js  ocr.js  app.js   ← core.js 顶部是版本号唯一来源
 │  └─ modules/  today labs meds symptoms timeline costs files memos dates patient knowledge settings
-├─ dist/                         # 发布产物（发病友群用）
-│  ├─ 微光同行-胶质瘤护理台(单文件版).html   ← 构建产物，最新
-│  └─ 微光同行-胶友护理台-V1.4.html          ← 9/10 手工版本（已发给病友群）
+├─ dist/                         # ★ 当前交付物（发病友群用）
+│  └─ 微光同行-胶友护理台(单文件版).html     ← 构建产物，文件名固定，版本号在应用内
+├─ releases/                     # 历史发布版归档（V1.4 等），配 README 说明版本差异
 ├─ docs/产品设计文档-微光同行胶质瘤护理台.md
 ├─ tools/
 │  ├─ ocr-test/                  # OCR 准确率回归（仿真化验单 16 项）
-│  └─ verify-e2e.py              # 端到端验收脚本（本次新增）
+│  └─ verify-e2e.py              # 端到端验收脚本
 ├─ backups/                      # 数据备份（含隐私，已 gitignore）
 └─ .workbuddy/memory/            # 项目记忆
 ```
@@ -71,8 +71,11 @@
 ## 4. 常用命令
 
 ```bash
-# 改完源码后重新打包单文件版（必做，否则 dist 是旧的）
+# 改完源码后重建交付物（必做，否则 dist 是旧的）
 node build.mjs
+
+# 校验 dist 交付物是否与源码同步（不写盘，退出码 1 = 已过期）
+node build.mjs --check
 
 # 局域网服务（手机同 WiFi 访问）
 node server.js            # 或双击 启动护理台.bat
@@ -87,6 +90,22 @@ cd tools/ocr-test && npm install && node test.mjs
 # 提交
 git add -A && git commit -m "说明改动"
 ```
+
+### 发版流程
+
+版本号唯一来源是 `js/core.js` 的 `APP_VERSION`，改一处即可。
+
+```bash
+# 1. 改 js/ 源码（切勿直接改 dist 里的单文件）
+# 2. 改 APP_VERSION，如 V1.6
+node build.mjs && node build.mjs --check
+python tools/verify-e2e.py --file
+cp "dist/微光同行-胶友护理台(单文件版).html" "releases/微光同行-胶友护理台-V1.6.html"
+git add -A && git commit -m "V1.6: ..."
+```
+
+> ⚠️ **单文件版是构建产物，不是源码。** 直接编辑 `dist/` 里的 HTML 会在下次 `node build.mjs` 时被覆盖，
+> 且 `js/` 源码会与其失同步。任何修改都请改 `js/` 或 `css/`，再重建。`--check` 可随时发现漂移。
 
 ## 5. 数据模型（IndexedDB `weiguang-care` → `kv` → key `state`）
 
@@ -130,7 +149,7 @@ git add -A && git commit -m "说明改动"
 微光同行-胶友护理台V1.2（增加周期备忘提醒）
 微光同行-胶友护理台V1.3（增加指标检测就医提示）
 微光同行-胶友护理台-V1.4.html                        （9/10，已发病友群）
-dist/微光同行-胶质瘤护理台(单文件版).html            ← 9/13 构建，最新
+dist/微光同行-胶友护理台(单文件版).html               ← V1.5，当前基线
 ```
 
 ⚠️ 早期还有一个**同时期但独立**的原型 `胶友互助/胶质瘤患者护理台.html`（8/21，库名 `glioma_care_v1`），
@@ -142,16 +161,34 @@ dist/微光同行-胶质瘤护理台(单文件版).html            ← 9/13 构�
 |---|---|
 | 完整迁入 | `D:\Zcode\YoungChin\glioma-care` → 本工作区；排除 `node_modules`(101M) 与 `server.log` |
 | **修复构建 bug** | `build.mjs` 原用 `new URL().pathname` 取路径**未解码**，在中文路径下变成 `%E8%83%B6...` 导致构建失败；改用 Node 官方 `fileURLToPath`。**这是迁到中文目录才暴露的问题** |
-| 建立基线 | git init + 首次提交（40 文件）；新增 `.gitattributes` 固定换行符规则 |
-| 新增验收脚本 | `tools/verify-e2e.py`：端到端验证渲染 + 导入 + 落库 + 截图 |
+| 建立基线 | git init；新增 `.gitattributes` 固定换行符规则 |
+| 新增验收脚本 | `tools/verify-e2e.py`：端到端验证渲染 + 导入 + 落库 + 版本号 + 截图 |
 | 数据保护 | 你的备份 `backups/微光同行备份-2026-09-23.json` 全程指纹未变（`8dfe5851…`） |
+| 清理错误产出 | 移除上轮误迁的 8/21 旧原型及其文档、脚本 |
+
+## 8.5 基线版本 V1.5（本次确立）
+
+用户指定以**单文件版**为基准版本长期迭代，本次据此规范化：
+
+| 变更 | 说明 |
+|---|---|
+| 交付物命名 | 固定为 `微光同行-胶友护理台(单文件版).html`（原构建输出名为「胶质瘤护理台」，且 dist 里还并存一个 V1.4，易混淆） |
+| **版本号唯一来源** | 原「关于」页版本号硬编码 `v1.0` 从未更新；现收敛到 `js/core.js` 的 `APP_VERSION`，发版只改一处 |
+| 品牌统一 | 原「关于」页仍写「微光同行 · 胶质瘤患者护理台」，与文件名/产品线不一致；统一为「微光同行 · 胶友护理台」 |
+| 防漂移校验 | `build.mjs --check`：比对 dist 交付物与源码是否一致，防止「直接改了单文件导致源码失同步」 |
+| 构建防线 | 内联后若残留外链 `<script src>` / `stylesheet` 则直接中止构建，保证单文件离线可用 |
+| 内联图标 | 新增 data-URI favicon，手机「添加到主屏幕」有正经图标，并消除 favicon 404 |
+| 历史归档 | V1.4 移入 `releases/`（附带版本差异说明），`dist/` 只保留当前交付物 |
+
+V1.5 的功能内容与 9/13 构建产物一致 —— 相对 V1.4 **唯一功能变更**是「用药余量预警阈值由硬编码 5 天改为可自定义」。
 
 ### 实测结论（全部通过）
 
 - 源码版（`http://127.0.0.1:8765`）与单文件版（`file://`）**均正常渲染、零 JS 错误**
 - **备份导入功能正常**：文件选择器唤起 → 覆盖确认 → 数据落库，链路完整
 - **你的备份数据完好**：33 条用药 / 6 条时间线 / 8 笔花费 / 13 条日程 / 患者档案全部一致
-- 构建产物与源码**字节一致**，说明产物未过期
+- 交付物与源码**字节一致**（`build.mjs --check` 通过）
+- 「我的 → 关于」正确显示 `V1.5` 与统一后的品牌名
 
 ## 9. 已知问题
 
@@ -161,13 +198,15 @@ dist/微光同行-胶质瘤护理台(单文件版).html            ← 9/13 构�
 | P1 | 导入用动态 `input` 触发 | 桌面浏览器实测可用；但**未挂载到 DOM 的 input 调用 click()，在 iOS Safari 上可能被拦截**，手机上导入需留意 |
 | P2 | 数据明文存储 | 患者身份、病理、分子分型明文存 IndexedDB，无加密；`backups/` 已 gitignore，勿外传 |
 | P2 | OCR 首次需联网 | 需下载 20~40 MB 模型；离线环境首次不可用 |
-| P3 | 404 favicon | 页面未声明图标，浏览器请求 `/favicon.ico` 得 404，无害 |
 | P3 | 图片以 base64 入库 | 大量照片会撑大 IndexedDB 并拖慢启动 |
+| P3 | 设计文档命名未跟进 | `docs/产品设计文档-微光同行胶质瘤护理台.md` 仍用旧品牌名，内容含 PRD v1.0，属历史文档未改 |
 
 ## 10. 维护约定
 
-- **改源码后必须 `node build.mjs`**，否则 `dist/` 里还是旧版；并把新单文件版重新分发给病友群
-- **改完必须实跑**：`python tools/verify-e2e.py` 应全绿
+- **以 `dist/微光同行-胶友护理台(单文件版).html` 为交付基准**；版本号在「我的 → 关于」可见
+- **改源码后必须 `node build.mjs`**（并跑一次 `--check`），否则 `dist/` 里还是旧版；然后把新单文件版重新分发给病友群
+- **切勿直接编辑 `dist/` 里的单文件**——会被重建覆盖且导致源码失同步
+- **改完必须实跑**：`python tools/verify-e2e.py`（及 `--file`）应全绿
 - **不要动医学阈值与提示文案**（替莫唑胺减量/停药标准、发热性中性粒细胞减少警报等），要改须有指南依据并在提交信息写明
 - **提交即留痕**，提交信息说清改了哪个模块
 - 单文件版是刻意设计（便于发手机、离线可用），**不要拆成多文件**
