@@ -159,23 +159,68 @@ def main():
             check("%s 条数一致" % k, got[k] == exp[k], "库内 %s / 期望 %s" % (got[k], exp[k]))
         check("患者姓名一致", got["name"] == exp["name"], "库内 %s" % mask(got["name"]))
 
-        # ---- 4. 界面渲染核对 ----
-        print("\n[4] 界面渲染核对")
+        # ---- 3b. 今日页渲染核对 ----
+        print("\n[3b] 导入后今日页渲染")
         page.click('[data-act="tab"][data-view="today"]')
-        page.wait_for_timeout(1200)
-        body = page.inner_text("body")
+        page.wait_for_timeout(1100)
+        tbody = page.inner_text("body")
         if exp["name"]:
-            check("今日页出现患者姓名", exp["name"] in body)
-        check("今日页非空", len(body.strip()) > 60)
+            check("今日页出现患者姓名", exp["name"] in tbody)
+        check("今日页非空", len(tbody.strip()) > 60)
         page.screenshot(path=str(OUT / "3-导入后今日页.png"), full_page=True)
 
-        page.click('[data-act="tab"][data-view="records"]')
-        page.wait_for_timeout(1200)
+        # ---- 4. 底部导航逐 tab 校验（曾经漏检过「记录」死链，故列为必测） ----
+        print("\n[4] 底部 5 个 tab 逐个校验")
+        # 期望：(tab 的 data-view, 顶栏标题应含的字样, 正文应出现的字样)
+        TABS = [
+            ("today", "微光同行护理台", "快速记录"),
+            ("records", "记录", "治疗阶段"),
+            ("patient", "患者端", "患者"),
+            ("knowledge", "照护知识库", "知识"),
+            ("settings", "我的", "备份"),
+        ]
+        for view, want_title, want_body in TABS:
+            page.click('[data-act="tab"][data-view="%s"]' % view)
+            page.wait_for_timeout(800)
+            # 判据必须是「顶栏标题 + 高亮 tab」，不能只看 hash：
+            # 路由缺失时 hash 仍会变成 #/<view>，但页面被静默回退，只看 hash 会误判为通过
+            got_title = page.inner_text("#topTitle")
+            got_active = page.evaluate(
+                "() => { const e=[...document.querySelectorAll('#tabbar .tab')].find(x=>x.classList.contains('on')); return e?e.dataset.view:'(无)'; }")
+            body = page.inner_text("main")
+            ok = (got_active == view) and (want_title in got_title) and (want_body in body)
+            detail = "高亮=%s 标题=%s" % (got_active, got_title)
+            check("tab「%s」进入正确页面" % view, ok, detail if ok else detail + " ← 疑似死链/回退")
         page.screenshot(path=str(OUT / "4-记录页.png"), full_page=True)
-        check("记录页渲染正常", len(page.inner_text("main").strip()) > 60)
 
-        # ---- 5. 版本标识 ----
-        print("\n[5] 版本标识（发群分发时用于辨认版本）")
+        # ---- 5. 三个曾为空的模块：可达性 + 入口可用性 ----
+        print("\n[5] 检查记录 / 症状记录 / 治疗阶段 可达性")
+        page.click('[data-act="tab"][data-view="today"]')
+        page.wait_for_timeout(800)
+        # 九宫格 8 个入口全部应弹出表单或正确跳转（「记症状」曾因 Actions.symNew 缺失而点击无反应）
+        GRID = [("qaLab", "化验血象"), ("qaVitals", "体温血压"), ("qaSymptom", "记症状"),
+                ("qaCost", "记花费"), ("qaVisit", "门诊/住院"), ("qaMemo", "备忘"), ("qaFile", "拍照存档")]
+        for act, name in GRID:
+            page.click('[data-act="tab"][data-view="today"]')
+            page.wait_for_timeout(500)
+            if page.locator('.qgrid [data-act="%s"]' % act).count() == 0:
+                check("九宫格「%s」存在" % name, False, "未找到该入口")
+                continue
+            page.click('.qgrid [data-act="%s"]' % act)
+            page.wait_for_timeout(900)
+            responded = page.evaluate("() => !!document.querySelector('#modal-root.on')")
+            check("九宫格「%s」点击有响应" % name, responded,
+                  "" if responded else "点击后未弹出任何层（Action 可能未定义）")
+            page.evaluate("() => { try { closeModal(); } catch(e){} }")
+            page.wait_for_timeout(400)
+        # 治疗阶段：至少有一条 1 步内路径（记录页首屏 或 首页提示）
+        page.click('[data-act="tab"][data-view="records"]')
+        page.wait_for_timeout(800)
+        reach = page.locator('[data-act="goto"][data-view="phases"], [data-act="phPresets"], [data-act="phNew"]').count()
+        check("「记录」页首屏有治疗阶段入口", reach > 0, "找到 %d 个" % reach)
+
+        # ---- 6. 版本标识 ----
+        print("\n[6] 版本标识（发群分发时用于辨认版本）")
         page.click('[data-act="tab"][data-view="settings"]')
         page.wait_for_timeout(900)
         stext = page.inner_text("main")

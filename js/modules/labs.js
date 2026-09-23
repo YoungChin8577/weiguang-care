@@ -138,23 +138,31 @@ function labItemField(k, val) {
   const r = REF[k];
   return { key: 'i_' + k, label: r.name + '（' + r.unit + '）', type: 'number', value: val != null ? val : '', hint: '参考 ' + r.lo + ' ~ ' + r.hi };
 }
+/* 化验录入表单：分组折叠
+   原实现把 5 个分组 20+ 项全部平铺 → 实测 32 个输入框、3427px（约 3.7 屏），
+   而家属通常只记 WBC/NEUT/PLT/HGB 四项，找字段的成本过高。
+   改为：血常规默认展开，其余分组折叠；**若该组已有值（OCR 预填/编辑旧记录）则自动展开**，
+   以免用户在"逐项核对"时漏掉被折叠起来的识别结果。 */
 function openLabForm(items, bp, images, source, editId, rec) {
   items = items || {};
   if (bp) { items.BP_SYS = items.BP_SYS || bp.sys; items.BP_DIA = items.BP_DIA || bp.dia; }
+  const groupHasValue = g => g.keys.some(k => items[k] != null && items[k] !== '');
   const fields = [];
-  if (source === 'ocr') fields.push({ type: 'hint', label: '以下数值按OCR识别结果预填，<b>请逐项核对</b>后再保存。' });
+  if (source === 'ocr') fields.push({ type: 'hint', label: '以下数值按OCR识别结果预填，<b>请逐项核对</b>后再保存（已识别到的分组会自动展开）。' });
+  fields.push({ type: 'collapse', label: '基本信息', open: true });
   fields.push({ key: 'date', label: '日期', type: 'date', value: rec ? rec.date : todayStr(), required: true });
   fields.push({ key: 'time', label: '时间', type: 'time', value: rec ? rec.time : nowTime() });
   fields.push({ key: 'type', label: '记录类型', type: 'select', options: ['血常规', '肝肾功能', '体征', '其他'], value: rec ? rec.type : guessLabType(items) });
   fields.push({ key: 'phaseId', label: '所属治疗阶段', type: 'select', options: phaseOptions(), value: rec ? rec.phaseId : (activePhase() || {}).id || '' });
-  for (const g of LAB_GROUPS) {
-    fields.push({ type: 'head', label: g.name });
+  LAB_GROUPS.forEach((g, gi) => {
+    fields.push({ type: 'collapse', label: g.name + (groupHasValue(g) ? '（已填 ' + g.keys.filter(k => items[k] != null && items[k] !== '').length + ' 项）' : ''), open: gi === 0 || groupHasValue(g) });
     for (const k of g.keys) fields.push(labItemField(k, items[k]));
-  }
-  fields.push({ type: 'head', label: '自定义项目' });
-  fields.push({ key: 'cname', label: '项目名称', type: 'text', placeholder: '如：铁蛋白' });
-  fields.push({ key: 'cval', label: '数值', type: 'number' });
-  fields.push({ type: 'head', label: '备注与照片' });
+  });
+  /* 末组（自定义项 / 备注 / 照片）仅在已有内容时展开：
+     OCR 录入带图、或编辑旧记录带备注时自动展开，避免识别结果被折叠藏起来。 */
+  fields.push({ type: 'collapse', label: '自定义项目 · 备注 · 照片', open: !!((images || []).length || (rec && rec.note)) });
+  fields.push({ key: 'cname', label: '自定义项目名称', type: 'text', placeholder: '如：铁蛋白' });
+  fields.push({ key: 'cval', label: '自定义项目数值', type: 'number' });
   fields.push({ key: 'note', label: '备注', type: 'textarea', value: rec ? rec.note : '', placeholder: '如：空腹/感冒中/输血后' });
   fields.push({ key: 'images', label: '化验单/报告照片', type: 'images', value: images || [] });
   openForm({

@@ -44,6 +44,23 @@ Actions.symPreset = el => {
   if (!pr) return;
   openSymForm(pr, null, null);
 };
+/* 九宫格「记症状」入口：先选症状类型，再进专属表单。
+   注：Actions.symNew 此前从未定义，而 today.js 的 qaSymptom 一直在调用它——
+   调用处写作 `Actions.symNew && Actions.symNew()`，被 && 守卫静默吞掉：
+   不报错、只跳到本页而不弹表单。此处补上定义即修复。 */
+Actions.symNew = () => {
+  const used = SYMPTOM_PRESETS.filter(p => S.symptoms.some(x => x.type === p.id));
+  const rest = SYMPTOM_PRESETS.filter(p => !used.includes(p));
+  const order = used.concat(rest);
+  openSheet('<div class="sheet-head"><b>⚡ 记录哪个症状</b><button type="button" class="xbtn" data-act="modalClose">✕</button></div><div class="pad">' +
+    '<p class="small muted" style="margin:0 0 8px">点一项即进入该症状的专属表单；你记过的症状已排在前面。</p>' +
+    order.map(p => {
+      const fields = (p.fields || []).filter(f => f.type !== 'switch');
+      const sub = fields.slice(0, 3).map(f => f.label).join(' · ') || '自由描述';
+      return '<div class="item" data-act="symPreset" data-id="' + p.id + '"><span class="ic">' + p.icon + '</span>' +
+        '<div class="bd"><div class="tt">' + esc(p.name) + '</div><div class="sub">' + esc(sub) + '</div></div><span class="rt">›</span></div>';
+    }).join('') + '</div>');
+};
 function openSymForm(pr, editId, rec) {
   rec = rec || {};
   const data = rec.data || {};

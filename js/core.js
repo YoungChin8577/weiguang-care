@@ -6,7 +6,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 /* ---------- 版本与品牌（唯一版本源，发版时只改这里） ---------- */
-const APP_VERSION = 'V1.5';
+const APP_VERSION = 'V1.6';
 const APP_NAME = '微光同行 · 胶友护理台';
 const APP_BRAND = '胶友互助 · 微光同行病友群工具';
 
@@ -145,6 +145,24 @@ function confirmSheet(msg, onOk, okText, danger) {
 
 /* ---------- 通用表单 ---------- */
 const formTmp = { images: {} };
+/* 把字段列表渲染为 HTML；支持 type:'collapse' 折叠分组（把长表单收起来，首屏只留最常用的）
+   用法：在字段流里插入 { type:'collapse', label:'分组名', open:true|false }，
+   其后的字段都归入该分组，直到下一个 collapse 出现。 */
+function fieldsHtml(fields) {
+  let out = '';
+  let open = false;
+  for (const f of fields) {
+    if (f.type === 'collapse') {
+      if (open) out += '</div></details>';
+      out += '<details class="fgroup"' + (f.open ? ' open' : '') + '><summary class="fhead">' + esc(f.label) + '</summary><div class="fwrap">';
+      open = true;
+      continue;
+    }
+    out += fieldHtml(f);
+  }
+  if (open) out += '</div></details>';
+  return out;
+}
 function fieldHtml(f) {
   const v = f.value === undefined || f.value === null ? '' : f.value;
   const req = f.required ? ' required' : '';
@@ -179,7 +197,7 @@ function openForm(opts) {
   formTmp.images = {};
   opts.fields.forEach(f => { if (f.type === 'images') formTmp.images[f.key] = [...(f.value || [])]; });
   openSheet('<div class="sheet-head"><b>' + esc(opts.title) + '</b><button type="button" class="xbtn" data-act="modalClose">✕</button></div>' +
-    '<form id="fform">' + opts.fields.map(fieldHtml).join('') +
+    '<form id="fform">' + fieldsHtml(opts.fields) +
     '<div class="form-actions"><button type="button" class="btn plain" data-act="modalClose">取消</button><button class="btn" type="submit">' + esc(opts.submit || '保存') + '</button></div></form>');
   opts.fields.forEach(f => { if (f.type === 'images') drawThumbs(f.key); });
   const form = $('#fform');
@@ -187,7 +205,7 @@ function openForm(opts) {
     e.preventDefault();
     const data = {};
     for (const f of opts.fields) {
-      if (f.type === 'head' || f.type === 'hint') continue;
+      if (f.type === 'head' || f.type === 'hint' || f.type === 'collapse') continue;
       if (f.type === 'images') { data[f.key] = (formTmp.images[f.key] || []).slice(); continue; }
       const el = form.querySelector('[name="' + f.key + '"]');
       if (!el) continue;

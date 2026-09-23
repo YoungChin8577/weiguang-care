@@ -21,6 +21,10 @@ function renderToday() {
     if (ap.cycleDays && ap.start) { const el = daysBetween(ap.start, t) + 1; extra = ' · 第' + Math.ceil(el / ap.cycleDays) + '周期第' + (((el - 1) % ap.cycleDays) + 1) + '天'; }
     else if (ap.start) extra = ' · 第' + (daysBetween(ap.start, t) + 1) + '天';
     html += '<div style="margin:-4px 0 12px"><span class="chip amber">🗂 当前阶段：' + esc(ap.name) + esc(extra) + '</span></div>';
+  } else if (name) {
+    /* 首启 3 步引导只在未填档案时出现，填完即永久消失 —— 导致「治疗阶段」入口失联。
+       这里补一条常驻轻提示：档案已填但尚未建阶段时，给一个 1 步直达的建阶段入口。 */
+    html += '<div style="margin:-4px 0 12px"><span class="chip amber" data-act="goto" data-view="phases" style="cursor:pointer">🗂 还没建治疗阶段 · 点这里建（检查/症状/花费可归类）</span></div>';
   }
 
   /* 急症速查入口 */
@@ -76,7 +80,7 @@ function renderToday() {
         '<span class="ic">💊</span><div class="bd"><div class="tt">' + esc(x.m.name) + ' <span class="tiny muted">' + esc(x.m.dose || '') + '</span></div>' +
         '<div class="sub">' + x.time + (x.m.purpose ? ' · ' + esc(x.m.purpose) : '') + '</div></div>' +
         '<button class="chip ' + (done ? 'green' : '') + '" data-act="medQuickTake" data-id="' + x.m.id + '" data-time="' + x.time + '">' + (done ? '✓ 已服' : '服用') + '</button></div>';
-    }).join('') : emptyBox('💊', '还没有添加药品，去"记录→用药管理"添加', '<button class="btn mini ghost" data-act="goto" data-view="meds">去添加</button>'),
+    }).join('') : emptyBox('💊', '还没有添加药品，可在「记录」页的「用药管理」中添加', '<button class="btn mini ghost" data-act="goto" data-view="meds">去添加</button>'),
     '<span class="card-a link" data-act="goto" data-view="meds">全部 ›</span>');
 
   /* 今日日程 */
