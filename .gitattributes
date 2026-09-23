@@ -1,4 +1,8 @@
 # 换行符规则：避免跨平台/工具链意外改动文件
+# 配置文件自身
+.gitattributes text eol=lf
+.gitignore text eol=lf
+
 # Windows 批处理必须是 CRLF
 *.bat text eol=crlf
 *.cmd text eol=crlf
