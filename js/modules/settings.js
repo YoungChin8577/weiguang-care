@@ -10,6 +10,10 @@ function renderSettings() {
     '<div class="setrow" data-act="profileEdit"><span class="ic">👤</span><div class="bd"><div class="tt">' + (p.name ? esc(p.name) : '完善患者档案') + '</div>' +
     '<div class="sub">' + esc([p.gender, p.diagnosis ? p.diagnosis.slice(0, 20) + (p.diagnosis.length > 20 ? '…' : '') : '', p.molecular ? p.molecular.slice(0, 14) + '…' : ''].filter(Boolean).join(' · ') || '诊断、分子分型、过敏史、手术日期') + '</div></div><span class="ar">›</span></div>' +
     '<div class="setrow" data-act="goto" data-view="memory"><span class="ic">🧠</span><div class="bd"><div class="tt">记忆守护</div><div class="sub">应急身份卡、重要物品登记</div></div><span class="ar">›</span></div>');
+  html += '<div class="sec-title">标签管理</div>';
+  html += card('',
+    '<div class="setrow" data-act="goto" data-view="tags"><span class="ic">🏷</span><div class="bd"><div class="tt">标签管理</div><div class="sub">' +
+    TAG_KINDS.map(k => k.name + ' ' + tagList(k.key).length).join(' · ') + '</div></div><span class="ar">›</span></div>');
   html += '<div class="sec-title">数据管理（重要：请定期备份）</div>';
   html += card('',
     '<div class="setrow" data-act="expJson"><span class="ic">📤</span><div class="bd"><div class="tt">导出全部数据（JSON·含照片）</div><div class="sub">完整备份，可导入到任何一台设备恢复</div></div><span class="ar">›</span></div>' +

@@ -49,7 +49,7 @@ function openCostForm(x) {
     title: isEdit ? '编辑支出' : '记一笔花费',
     fields: [
       { key: 'date', label: '日期', type: 'date', value: x.date || todayStr(), required: true },
-      { key: 'cat', label: '分类', type: 'select', options: COST_CATS, value: x.cat || '治疗费' },
+      { key: 'cat', label: '分类', type: 'select', options: tagOptions('costCats', x.cat), value: x.cat || (tagNames('costCats')[0] || '其他'), hint: '分类可自定义：「我的 → 标签管理 → 花费分类」' },
       { key: 'amount', label: '金额（元）', type: 'number', value: x.amount, required: true, step: '0.01' },
       { key: 'phaseId', label: '所属治疗阶段', type: 'select', options: phaseOptions(), value: x.phaseId || (activePhase() || {}).id || '' },
       { key: 'tlId', label: '关联住院/门诊记录', type: 'select', options: [{ v: '', t: '不关联' }].concat([...S.timeline].sort((a, b) => (b.date || '').localeCompare(a.date || '')).map(t => ({ v: t.id, t: fmtDay(t.date) + ' ' + t.title }))), value: x.tlId || '' },
@@ -100,7 +100,7 @@ function costSubForm(costId, sub) {
   sub = sub || {};
   openForm({ title: isEdit ? '编辑子费用' : '添加子费用', fields: [
     { key: 'date', label: '日期', type: 'date', value: sub.date || todayStr(), required: true },
-    { key: 'cat', label: '子费用类型', type: 'select', options: SUB_CATS, value: sub.cat || '护工费', hint: '护工费=聘请的照护人员；护理费=医院护理服务，两者分开统计' },
+    { key: 'cat', label: '子费用类型', type: 'select', options: tagOptions('subCats', sub.cat), value: sub.cat || (tagNames('subCats')[0] || '其他'), hint: '护工费=聘请的照护人员；护理费=医院护理服务，两者分开统计' },
     { key: 'label', label: '说明（选填，如：第2周 / 张阿姨）', type: 'text', value: sub.label || '' },
     { key: 'amount', label: '金额（元）', type: 'number', required: true, value: sub.amount },
     { key: 'note', label: '备注', type: 'text', value: sub.note || '' }

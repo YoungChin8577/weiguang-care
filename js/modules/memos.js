@@ -2,7 +2,6 @@
 /* ============ 备忘录（分组 + 周期循环提醒 + 关联记录） ============ */
 Routes.memos = { title: '备忘录', tab: 'records', back: true, render: renderMemos };
 const MG = { f: '' };
-const MEMO_GROUP_SUGGEST = ['医疗', '费用报销', '生活照护', '证件资料'];
 
 /* 周期日期推算：unit = day/week/month，n 为数量（月按日历月推算，自动处理大小月） */
 function addPeriod(dateStr, n, unit) {
@@ -69,7 +68,7 @@ function openMemoForm(x) {
     title: isEdit ? '编辑备忘' : '新建备忘',
     fields: [
       { key: 'title', label: '标题', type: 'text', value: x.title, required: true, placeholder: '如：提交报销材料 / 2周后复查血象' },
-      { key: 'group', label: '分组', type: 'text', value: x.group || '', placeholder: '医疗 / 费用报销 / 生活照护 / 证件资料，可自定义', hint: '相同分组的备忘归在一起，列表顶部可筛选' },
+      { key: 'group', label: '分组', type: 'text', value: x.group || '', placeholder: tagNames('memoGroups').join(' / ') + '，也可自定义', hint: '相同分组的备忘归在一起，列表顶部可筛选；常用分组清单在「我的 → 标签管理 → 备忘分组」维护' },
       { key: 'content', label: '内容', type: 'textarea', value: x.content || '', rows: 5, placeholder: '1. ...\n2. ...' },
       { key: 'date', label: '日期（循环事项=起始日）', type: 'date', value: x.date || todayStr() },
       { type: 'head', label: '周期循环提醒（选填）' },
@@ -114,8 +113,7 @@ Actions.medMemo = el => {
   setTimeout(() => openMemoForm({
     title: '药品备忘：' + m.name,
     content: '药品：' + m.name + (m.dose ? ' ' + m.dose : '') + '\n服药时间：' + ((m.times || []).join(' / ') || '按需') + (m.purpose ? '\n用途：' + m.purpose : '') + (m.note ? '\n注意：' + m.note : '') + '\n\n要记的事：',
-    date: todayStr(), group: '医疗', ref: { kind: 'med', id: m.id, name: m.name }
-  }), 220);
+    date: todayStr(), group: '医疗', ref: { kind: 'med', id: m.id, name: m.name }  }), 220);
 };
 Actions.tlMemo = el => {
   const x = byId(S.timeline, el.dataset.id);

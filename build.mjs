@@ -16,7 +16,7 @@ const read = p => readFileSync(join(root, p), 'utf8');
 const OUT_NAME = '微光同行-胶友护理台(单文件版).html';
 const out = join(root, 'dist', OUT_NAME);
 
-const scripts = ['core', 'data', 'charts', 'ocr', 'modules/today', 'modules/records', 'modules/labs', 'modules/meds', 'modules/symptoms', 'modules/timeline', 'modules/costs', 'modules/files', 'modules/memos', 'modules/dates', 'modules/patient', 'modules/knowledge', 'modules/settings', 'app'];
+const scripts = ['core', 'data', 'charts', 'ocr', 'modules/today', 'modules/records', 'modules/labs', 'modules/meds', 'modules/symptoms', 'modules/timeline', 'modules/costs', 'modules/files', 'modules/memos', 'modules/dates', 'modules/patient', 'modules/knowledge', 'modules/settings', 'modules/tags', 'app'];
 
 function build() {
   let html = read('index.html');

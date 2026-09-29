@@ -2,6 +2,14 @@
 /* ============ 用药管理 ============ */
 Routes.meds = { title: '用药管理', tab: 'records', back: true, render: renderMeds };
 
+/* ---------- 药品标签（分类）：字典在 S.medTags，统一在「我的 → 标签管理 → 药品标签」维护 ---------- */
+let medTagSel = ''; /* 列表筛选：''=全部，否则按标签 id 过滤 */
+function medTag(id) { return (S.medTags || []).find(x => x.id === id) || null; }
+function medTagChip(m) {
+  const t = medTag(m && m.tagId);
+  return t ? '<span class="chip ' + tagChipCls(t.id) + '">' + esc(t.name) + '</span>' : '';
+}
+
 function medCycleInfo(m, date) {
   const c = m.cycle;
   if (!c || !c.start) return null;
@@ -120,10 +128,17 @@ function renderMeds() {
       '<p class="tiny muted" style="max-width:60%;margin:0">抗癫痫药漏服是发作复发的常见诱因，请尽量固定时间服药。</p></div>');
   }
 
-  /* 药品列表 */
-  const act = S.meds.filter(m => m.active !== false);
-  const inact = S.meds.filter(m => m.active === false);
-  html += '<div class="sec-title">在用药品（' + act.length + '）</div>';
+  /* 药品列表（支持按标签筛选） */
+  if (medTagSel && !medTag(medTagSel)) medTagSel = ''; /* 标签被删除后自动回到"全部" */
+  const byTag = m => !medTagSel || m.tagId === medTagSel;
+  const act = S.meds.filter(m => m.active !== false && byTag(m));
+  const inact = S.meds.filter(m => m.active === false && byTag(m));
+  html += '<div class="sec-title">在用药品（' + act.length + (medTagSel ? ' / 共' + S.meds.filter(m => m.active !== false).length : '') + '）</div>';
+  /* 标签筛选条：全部 + 各标签（标签的增删改在「我的 → 标签管理 → 药品标签」） */
+  html += '<div class="chips-scroll" style="margin:0 0 8px">' +
+    '<span class="chip' + (medTagSel ? '' : ' on') + '" data-act="medTagFilter" data-tag="">全部</span>' +
+    (S.medTags || []).map(t => '<span class="chip' + (medTagSel === t.id ? ' on' : '') + '" data-act="medTagFilter" data-tag="' + t.id + '">' + esc(t.name) + '</span>').join('') +
+    '</div>';
   html += card('', act.length ? act.map(m => {
     const ci = medCycleInfo(m, t);
     let stockTxt = '';
@@ -133,12 +148,12 @@ function renderMeds() {
     } else if (m.stock && m.stock.mode === 'days') stockTxt = '<span class="chip blue">每' + m.stock.days + '天核对余量</span>';
     else if (m.stock) stockTxt = '<span class="chip">余量 ' + (+m.stock.qty || 0) + (m.doseUnit || '') + '</span>';
     return '<div class="item" data-act="medDetail" data-id="' + m.id + '">' +
-      '<span class="ic">' + (ci ? '🧪' : '💊') + '</span><div class="bd"><div class="tt">' + esc(m.name) + ' <span class="tiny muted">' + esc(m.dose || '') + '</span> ' + stockTxt + (m.selfpay ? '<span class="chip red">自费</span>' : '') + '</div>' +
+      '<span class="ic">' + (ci ? '🧪' : '💊') + '</span><div class="bd"><div class="tt">' + esc(m.name) + ' <span class="tiny muted">' + esc(m.dose || '') + '</span> ' + medTagChip(m) + stockTxt + (m.selfpay ? '<span class="chip red">自费</span>' : '') + '</div>' +
       '<div class="sub">' + ((m.times && m.times.length) ? m.times.join(' / ') : '按需服用') + (m.spec ? ' · ' + esc(m.spec) : '') + (m.purpose ? ' · ' + esc(m.purpose) : '') + '</div>' +
       (ci ? '<div class="sub"><span class="chip blue">' + medCycleText(m) + '</span></div>' : '') + '</div><span class="rt">›</span></div>';
-  }).join('') : emptyBox('💊', '点击右上角"＋ 添加"建立药品清单，常用药品有模板')) ;
+  }).join('') : emptyBox('💊', medTagSel ? '这个标签下还没有药品，换个标签看看，或编辑药品指派标签' : '点击右上角"＋ 添加"建立药品清单，常用药品有模板')) ;
   if (inact.length) html += '<div class="sec-title">已停用</div>' + card('', inact.map(m =>
-    '<div class="item" data-act="medDetail" data-id="' + m.id + '"><span class="ic">🚫</span><div class="bd"><div class="tt" style="opacity:.6">' + esc(m.name) + '</div><div class="sub">' + esc(m.purpose || '') + '</div></div><span class="rt">›</span></div>').join(''));
+    '<div class="item" data-act="medDetail" data-id="' + m.id + '"><span class="ic">🚫</span><div class="bd"><div class="tt" style="opacity:.6">' + esc(m.name) + '</div><div class="sub">' + medTagChip(m) + ' ' + esc(m.purpose || '') + '</div></div><span class="rt">›</span></div>').join(''));
   return html;
 }
 Actions.medDetail = el => {
@@ -148,6 +163,7 @@ Actions.medDetail = el => {
   const ci = medCycleInfo(m, t);
   openSheet('<div class="sheet-head"><b>' + esc(m.name) + '</b><button type="button" class="xbtn" data-act="modalClose">✕</button></div><div class="pad">' +
     '<table class="tb"><tr><th>剂量</th><td>' + esc(m.dose || '—') + (m.spec ? ' <span class="tiny muted">规格：' + esc(m.spec) + '</span>' : '') + '</td></tr>' +
+    '<tr><th>标签</th><td>' + (medTagChip(m) || '<span class="tiny muted">未分类（可在"编辑"中指派）</span>') + '</td></tr>' +
     '<tr><th>服药时间</th><td>' + ((m.times || []).join(' / ') || '按需') + '</td></tr>' +
     (m.selfpay ? '<tr><th>费用</th><td><span class="chip red">自费</span></td></tr>' : '') +
     (m.stock ? '<tr><th>余量</th><td><b>' + (+m.stock.qty || 0) + ' ' + (m.doseUnit || '片') + '</b>' + (m.stock.mode === 'auto' ? ' · 按用量推算（剩≤' + Math.max(1, +m.stock.days || 5) + '天预警）' : m.stock.mode === 'days' ? ' · 每' + m.stock.days + '天核对' : '') + '</td></tr>' : '') +
@@ -212,6 +228,7 @@ function openMedForm(m, modeOverride, isEditArg) {
     fields: [
       { key: 'name', label: '药品名称', type: 'text', value: m.name, required: true, placeholder: '如：左乙拉西坦片' },
       { key: 'spec', label: '规格（选填，如 0.5g×30片/盒）', type: 'text', value: m.spec || '' },
+      { key: 'tag', label: '药品标签（分类）', type: 'select', options: [{ v: '', t: '未分类' }].concat((S.medTags || []).map(t => ({ v: t.id, t: t.name }))), value: m.tagId || '', hint: '标签可自定义：药品列表「🏷 标签管理」里可新增/改名/删除' },
       { key: 'mode', label: '用法 / 周期模式', type: 'select', options: MED_MODES, value: mode0 },
       { key: 'freq', label: '每日几次', type: 'select', options: [{ v: '1', t: '每日1次' }, { v: '2', t: '每日2次' }, { v: '3', t: '每日3次' }], value: String(m.freq || Math.min(3, Math.max(1, (m.times || []).length)) || 1) },
       { key: 'perDose', label: '每次剂量（几）', type: 'select', options: ['1', '2', '3', '4', '5'].map(v => ({ v, t: v })), value: String(m.perDose || 1) },
@@ -262,6 +279,7 @@ function openMedForm(m, modeOverride, isEditArg) {
       const stock = (stMode !== 'none' || stockQty > 0) ? { qty: stockQty, mode: stMode, days: +data.stockDays || 7, since: (m.stock && m.stock.since) || todayStr() } : null;
       const obj = {
         id: isEdit ? m.id : uid(), name: data.name.trim(), spec: (data.spec || '').trim(),
+        tagId: medTag(data.tag) ? data.tag : '',
         dose: '每次' + perDose + doseUnit, freq, perDose, doseUnit, selfpay: !!data.selfpay,
         times: mode === 'none' ? [] : times,
         purpose: data.purpose.trim(), cycle, note: data.note.trim(), active: isEdit ? m.active : true, stock
@@ -290,7 +308,10 @@ Actions.medPreset = el => {
   closeModal();
   setTimeout(() => openMedForm({
     name: p.name.split('（')[0], dose: '', times: (p.times || '').split(',').filter(Boolean), purpose: p.name.match(/（(.+?)）/)?.[1] || '',
-    note: p.note || '', cycle: p.cycle ? { mode: '5-23', on: 5, off: 23, start: '' } : null
+    note: p.note || '', cycle: p.cycle ? { mode: '5-23', on: 5, off: 23, start: '' } : null, tagId: medTag(p.tag) ? p.tag : ''
   }, p.cycle ? '5-23' : ((p.times || '').trim() ? 'fixed' : 'none')), 200);
 };
 Actions.medCustom = () => { closeModal(); setTimeout(() => openMedForm(null), 200); };
+
+/* 筛选：标签的增/改/删统一在「我的 → 标签管理 → 药品标签」（js/modules/tags.js） */
+Actions.medTagFilter = el => { medTagSel = el.dataset.tag || ''; render(); };

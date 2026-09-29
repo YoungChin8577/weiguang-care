@@ -2,8 +2,9 @@
 /* ============ 资料库（病历照片/文件存储） ============ */
 Routes.files = { title: '资料库', tab: 'records', back: true, render: renderFiles };
 const FL = { kind: '' };
-const FILE_KINDS = ['病历', '检查报告', '影像资料', '出院小结', '发票收据', '证件', '其他'];
+/* 资料库分类：用户可自定义（「我的 → 标签管理 → 资料库分类」）；图标按名字匹配，未知名字用兜底图标 */
 const FILE_ICONS = { 病历: '📋', 检查报告: '🩻', 影像资料: '🎞️', 出院小结: '📄', 发票收据: '🧾', 证件: '🪪', 其他: '📁' };
+function fileIcon(kind) { return FILE_ICONS[kind] || '📁'; }
 
 function renderFiles() {
   let list = [...S.files].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
@@ -13,13 +14,13 @@ function renderFiles() {
     '<p class="small muted" style="margin:0 0 10px">门诊病历、出院小结、检查报告、影像光盘封面、发票…拍照或上传文件（支持 PDF），按阶段分类永久保存，换手机前记得导出备份。</p>' +
     '<div class="rowgap"><button class="btn" data-act="fileNew">＋ 上传/拍照</button></div>');
   html += '<div class="chips-scroll" style="margin-bottom:10px"><span class="chip' + (FL.kind === '' ? ' on' : '') + '" data-act="fileFilter" data-id="">全部(' + S.files.length + ')</span>' +
-    FILE_KINDS.map(k => { const n = S.files.filter(x => x.kind === k).length; return n ? '<span class="chip' + (FL.kind === k ? ' on' : '') + '" data-act="fileFilter" data-id="' + k + '">' + FILE_ICONS[k] + ' ' + k + '(' + n + ')</span>' : ''; }).join('') + '</div>';
+    tagNames('fileKinds').map(k => { const n = S.files.filter(x => x.kind === k).length; return n ? '<span class="chip' + (FL.kind === k ? ' on' : '') + '" data-act="fileFilter" data-id="' + esc(k) + '">' + fileIcon(k) + ' ' + esc(k) + '(' + n + ')</span>' : ''; }).join('') + '</div>';
   html += list.length ? card('', list.map(x => {
     const thumb = (x.images || [])[0];
     const isImg = thumb && thumb.startsWith('data:image');
     return '<div class="item" data-act="fileDetail" data-id="' + x.id + '">' +
-      (thumb ? '<span class="ic"><img src="' + thumb + '" style="width:44px;height:44px;object-fit:cover;border-radius:9px"></span>' : '<span class="ic">' + (FILE_ICONS[x.kind] || '📁') + '</span>') +
-      '<div class="bd"><div class="tt">' + esc(x.name) + '</div><div class="sub">' + (FILE_ICONS[x.kind] || '') + ' ' + esc(x.kind) + ' · ' + fmtDay(x.date) + ' · ' + (x.images || []).length + '个文件</div>' +
+      (thumb ? '<span class="ic"><img src="' + thumb + '" style="width:44px;height:44px;object-fit:cover;border-radius:9px"></span>' : '<span class="ic">' + fileIcon(x.kind) + '</span>') +
+      '<div class="bd"><div class="tt">' + esc(x.name) + '</div><div class="sub">' + fileIcon(x.kind) + ' ' + esc(x.kind) + ' · ' + fmtDay(x.date) + ' · ' + (x.images || []).length + '个文件</div>' +
       (x.note ? '<div class="sub">' + esc(x.note).slice(0, 40) + '</div>' : '') + phaseTag(x.phaseId) + '</div><span class="rt">›</span></div>';
   }).join('')) : card('', emptyBox('📁', '还没有资料，拍一张病历试试', '<button class="btn mini" data-act="fileNew">＋ 上传/拍照</button>'));
   return html;
@@ -30,7 +31,7 @@ Actions.fileNew = () => {
     title: '上传资料',
     fields: [
       { key: 'name', label: '资料名称', type: 'text', required: true, placeholder: '如：2026-08-15门诊病历' },
-      { key: 'kind', label: '分类', type: 'select', options: FILE_KINDS, value: '病历' },
+      { key: 'kind', label: '分类', type: 'select', options: tagOptions('fileKinds', null), value: tagNames('fileKinds')[0] || '其他', hint: '分类可自定义：「我的 → 标签管理 → 资料库分类」' },
       { key: 'date', label: '日期', type: 'date', value: todayStr() },
       { key: 'phaseId', label: '所属治疗阶段', type: 'select', options: phaseOptions(), value: (activePhase() || {}).id || '' },
       { key: 'images', label: '照片/文件（支持多张，PDF亦可）', type: 'images', value: [] },
@@ -91,7 +92,7 @@ Actions.fileEdit = el => {
       title: '编辑资料',
       fields: [
         { key: 'name', label: '资料名称', type: 'text', value: x.name, required: true },
-        { key: 'kind', label: '分类', type: 'select', options: FILE_KINDS, value: x.kind },
+        { key: 'kind', label: '分类', type: 'select', options: tagOptions('fileKinds', x.kind), value: x.kind },
         { key: 'date', label: '日期', type: 'date', value: x.date },
         { key: 'phaseId', label: '所属治疗阶段', type: 'select', options: phaseOptions(), value: x.phaseId || '' },
         { key: 'images', label: '照片/文件', type: 'images', value: x.images || [] },

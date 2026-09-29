@@ -299,28 +299,96 @@ const TIMELINE_TYPES = [
   { v: '化疗', c: 't-ct' }, { v: '复查', c: 't-fu' }, { v: '影像(MRI/CT)', c: 't-im' }, { v: '其他', c: 't-ot' }
 ];
 function typeTagClass(v) { const t = TIMELINE_TYPES.find(x => x.v === v); return t ? t.c : 't-ot'; }
-const COST_CATS = ['治疗费', '手术费', '放射治疗费', '化疗药费', '药品费', '检查检验费', '床位费', '护工费', '医材耗材费', '餐食费', '营养保健品', '交通食宿', '康复护理', '其他'];
-/* 住院/门诊费用分项分类（与花费台账分类对齐，保留药费/化验检查拆分） 与 关键资料类型 */
-const TL_COST_CATS = ['床位费', '住院用药', '出院带药', '药品费', '手术费', '治疗费', '放射治疗费', '化疗药费', '化验费', '检查费', '医材耗材费', '餐食费', '护理费', '护工费', '输血费', '营养保健品', '交通食宿', '康复护理', '其他'];
-const TL_DOC_KINDS = ['发票', '病历/出院小结', '诊断证明', '费用清单', '检查报告', '其他'];
-/* 花费子费用类型（护工费与护理费是两回事：护工=聘请的照护人员，护理=医院护理服务） */
-const SUB_CATS = ['护工费', '护理费', '餐食费', '交通费', '耗材费', '营养品', '陪护用品', '其他'];
+/* ---------- 标签（分类）字典 ----------
+   统一在「我的 → 标签管理」（js/modules/tags.js）维护。两种引用方式：
+   · mode='id'   记录里存标签 id（药品标签）→ 改名自动同步，删除后该记录降为"未分类"
+   · mode='name' 记录里存标签名（花费/子费用/资料/检查类型/备忘分组）→ 改名级联改写记录；
+                 删除前必须没有记录在用，避免把已有记录的分类弄丢
+   下面只提供"首次初始化"的默认名；用户可自由增改，清空后不会被重建。 */
+const DEFAULT_COST_CATS = ['治疗费', '手术费', '放射治疗费', '化疗药费', '药品费', '检查检验费', '床位费', '护工费', '医材耗材费', '餐食费', '营养保健品', '交通食宿', '康复护理', '其他'];
+const DEFAULT_SUB_CATS = ['护工费', '护理费', '餐食费', '交通费', '耗材费', '营养品', '陪护用品', '其他'];
+const DEFAULT_FILE_KINDS = ['病历', '检查报告', '影像资料', '出院小结', '发票收据', '证件', '其他'];
+const DEFAULT_LAB_TYPES = ['血常规', '肝肾功能', '体征', '其他'];
+const DEFAULT_MEMO_GROUPS = ['医疗', '费用报销', '生活照护', '证件资料'];
+/* 各类标签的注册表：key=状态字段名，mode=引用方式，users()=会用到该标签的记录集合 */
+const TAG_KINDS = [
+  { key: 'medTags', name: '药品标签', icon: '💊', mode: 'id', users: () => S.meds, field: 'tagId',
+    purpose: '给药品分类（如化疗药物 / 癫痫药物 / 鸡尾酒-保健品），药品列表可按标签筛选。', placeholder: '如：靶向药' },
+  { key: 'costCats', name: '花费分类', icon: '💰', mode: 'name', users: () => S.costs, field: 'cat',
+    purpose: '花费台账的分类，同时用于按分类统计与报销导出。', placeholder: '如：中医治疗费' },
+  { key: 'subCats', name: '子费用类型', icon: '🧮', mode: 'name', users: () => S.costs.flatMap(c => c.sub || []), field: 'cat',
+    purpose: '一笔大花费拆成多笔子费用时用的类型（护工费按周、餐食费、耗材费等）。', placeholder: '如：康复器具' },
+  { key: 'fileKinds', name: '资料库分类', icon: '📁', mode: 'name', users: () => S.files, field: 'kind',
+    purpose: '病历、检查报告、发票、证件等资料的归档分类。', placeholder: '如：基因检测报告' },
+  { key: 'labTypes', name: '检查记录类型', icon: '🩸', mode: 'name', users: () => S.labs, field: 'type',
+    purpose: '检查记录的类型标签（血常规、肝肾功能、体征…）。', placeholder: '如：凝血功能' },
+  { key: 'memoGroups', name: '备忘分组', icon: '📝', mode: 'name', users: () => S.memos, field: 'group',
+    purpose: '备忘录的分组建议清单（备忘分组仍可自由手填，这里只维护常用项）。', placeholder: '如：康复训练' }
+];
+function TAG_KIND(key) { return TAG_KINDS.find(k => k.key === key) || null; }
+function tagList(key) { return S[key] || []; }
+function tagNames(key) { return (S[key] || []).map(t => t.name); }
+function tagUsageCount(key, t) {
+  const k = TAG_KIND(key);
+  if (!k) return 0;
+  const v = k.mode === 'id' ? t.id : t.name;
+  return k.users().filter(r => (r[k.field] || '') === v).length;
+}
+/* 改名：id 模式无需级联；name 模式把已用该名的记录一并改写 */
+function renameTag(key, t, name) {
+  const k = TAG_KIND(key);
+  if (!k) return 0;
+  const old = t.name;
+  t.name = name;
+  if (k.mode !== 'name') return 0;
+  let n = 0;
+  k.users().forEach(r => { if ((r[k.field] || '') === old) { r[k.field] = name; n++; } });
+  return n;
+}
+function ensureTagDicts() {
+  /* 药品标签（V1.7 起） */
+  if (!Array.isArray(S.medTags)) S.medTags = DEFAULT_MED_TAGS.map(t => ({ ...t }));
+  /* 其余为名称型字典，id 仅内部用，按 key+序号生成即可 */
+  const defs = { costCats: DEFAULT_COST_CATS, subCats: DEFAULT_SUB_CATS, fileKinds: DEFAULT_FILE_KINDS, labTypes: DEFAULT_LAB_TYPES, memoGroups: DEFAULT_MEMO_GROUPS };
+  for (const key in defs) {
+    if (!Array.isArray(S[key])) S[key] = defs[key].map((n, i) => ({ id: key + '-' + i, name: n }));
+  }
+}
+/* 下拉选项：字典项 + （编辑旧记录时）把当前值补进来，避免历史值在改名/删除后"消失" */
+function tagOptions(key, cur) {
+  const list = tagNames(key).slice();
+  if (cur && !list.includes(cur)) list.unshift(cur);
+  return list;
+}
 /* 住院/门诊分项分类 → 花费台账分类（对齐名直接沿用，旧名/拆分名做映射） */
 function tlCatToCostCat(cat) {
-  if (COST_CATS.includes(cat)) return cat;
+  if (tagNames('costCats').includes(cat)) return cat;
   return ({ '住院用药': '药品费', '出院带药': '药品费', '化验费': '检查检验费', '检查费': '检查检验费', '材料耗材费': '医材耗材费', '护理费': '康复护理', '输血费': '治疗费' })[cat] || '治疗费';
 }
+/* 住院/门诊费用分项分类（与花费台账分类对齐，保留药费/化验检查拆分） 与 关键资料类型。
+   这两组是「住院/门诊」表单内的细分选项，不属于用户自定义标签体系，故保留为常量。 */
+const TL_COST_CATS = ['床位费', '住院用药', '出院带药', '药品费', '手术费', '治疗费', '放射治疗费', '化疗药费', '化验费', '检查费', '医材耗材费', '餐食费', '护理费', '护工费', '输血费', '营养保健品', '交通食宿', '康复护理', '其他'];
+const TL_DOC_KINDS = ['发票', '病历/出院小结', '诊断证明', '费用清单', '检查报告', '其他'];
+/* 药品标签（分类）字典：在「我的 → 标签管理 → 药品标签」维护；药品通过 tagId 引用，改名自动同步 */
+const DEFAULT_MED_TAGS = [
+  { id: 'tg-cocktail-supp', name: '鸡尾酒-保健品' },
+  { id: 'tg-cocktail-drug', name: '鸡尾酒-药品' },
+  { id: 'tg-chemo', name: '化疗药物' },
+  { id: 'tg-chronic', name: '基础病药物' },
+  { id: 'tg-aux', name: '辅助治疗药物' },
+  { id: 'tg-anti-ep', name: '癫痫药物' }
+];
 const MED_PRESETS = [
-  { name: '替莫唑胺（化疗药）', note: '三种模式可选：标准5+23周期 / 每日小剂量连续 / 7+7（服7休7），添加后在"用法/周期模式"中切换；睡前空腹服', cycle: true, times: '21:00' },
-  { name: '左乙拉西坦（抗癫痫）', note: '每日固定时间，不可漏服、不可骤停', times: '08:00,20:00' },
-  { name: '丙戊酸钠（抗癫痫）', note: '遵医嘱定时服用，不可骤停；注意复查血药浓度与肝功能', times: '08:00,20:00' },
-  { name: '西咪替丁（护胃）', note: '护胃（H2受体拮抗剂）；常与激素等对胃有刺激的药物配合使用，具体遵医嘱', times: '08:00,20:00' },
-  { name: '昂丹司琼（止吐）', note: '化疗前后按医嘱使用', times: '08:00,20:00' },
-  { name: '利可君（升白）', note: '白细胞低下时按医嘱服用', times: '08:00,20:00' },
-  { name: '马来酸阿伐曲泊帕片（升血小板）', note: '升血小板（TPO受体激动剂）；血小板低下时按医嘱服用，通常与食物同服', times: '08:00' },
-  { name: '乳果糖口服液（通便）', note: '防治便秘（激素/止吐药期间常见）；早餐时服用，按效果调整剂量', times: '08:00' },
-  { name: '甘露醇（脱水降颅压）', note: '按医嘱使用，注意补液', times: '' },
-  { name: '多糖蛋白/营养补充', note: '营养支持', times: '08:00' }
+  { name: '替莫唑胺（化疗药）', note: '三种模式可选：标准5+23周期 / 每日小剂量连续 / 7+7（服7休7），添加后在"用法/周期模式"中切换；睡前空腹服', cycle: true, times: '21:00', tag: 'tg-chemo' },
+  { name: '左乙拉西坦（抗癫痫）', note: '每日固定时间，不可漏服、不可骤停', times: '08:00,20:00', tag: 'tg-anti-ep' },
+  { name: '丙戊酸钠（抗癫痫）', note: '遵医嘱定时服用，不可骤停；注意复查血药浓度与肝功能', times: '08:00,20:00', tag: 'tg-anti-ep' },
+  { name: '西咪替丁（护胃）', note: '护胃（H2受体拮抗剂）；常与激素等对胃有刺激的药物配合使用，具体遵医嘱', times: '08:00,20:00', tag: 'tg-aux' },
+  { name: '昂丹司琼（止吐）', note: '化疗前后按医嘱使用', times: '08:00,20:00', tag: 'tg-aux' },
+  { name: '利可君（升白）', note: '白细胞低下时按医嘱服用', times: '08:00,20:00', tag: 'tg-aux' },
+  { name: '马来酸阿伐曲泊帕片（升血小板）', note: '升血小板（TPO受体激动剂）；血小板低下时按医嘱服用，通常与食物同服', times: '08:00', tag: 'tg-aux' },
+  { name: '乳果糖口服液（通便）', note: '防治便秘（激素/止吐药期间常见）；早餐时服用，按效果调整剂量', times: '08:00', tag: 'tg-aux' },
+  { name: '甘露醇（脱水降颅压）', note: '按医嘱使用，注意补液', times: '', tag: 'tg-aux' },
+  { name: '多糖蛋白/营养补充', note: '营养支持', times: '08:00', tag: 'tg-cocktail-supp' }
 ];
 const SYMPTOM_PRESETS = [
   { id: 'epilepsy', name: '癫痫发作', icon: '⚡', fields: [{ key: 'duration', label: '持续时间（分钟）', type: 'number', hint: '>5分钟或连续发作未清醒 → 立即拨打120' }, { key: 'form', label: '发作形式', type: 'select', options: ['全身大发作', '局部抽搐', '愣神/失神', '其他'] }, { key: 'trigger', label: '可能的诱因', type: 'text' }, { key: 'handle', label: '处理方式', type: 'select', options: ['自行缓解（指南：单次短发作不需紧急用药）', '服用日常抗癫痫药', '使用备用急救药（地西泮鼻喷/咪达唑仑口腔膜，遵医嘱）', '呼叫120', '送医', '其他'] }, { key: 'after', label: '发作后状态', type: 'text', placeholder: '如：昏睡1小时，醒后意识清楚' }] },
@@ -358,6 +426,7 @@ const DEFAULT_SOOTHING = [
 ];
 function ensureDefaults() {
   if (!S.schedule || !S.schedule.length) S.schedule = JSON.parse(JSON.stringify(DEFAULT_SCHEDULE));
+  ensureTagDicts(); /* 各模块标签（分类）字典：老备份/老版本无该字段时补默认项，用户清空不重建 */
   if (!S.soothing || !S.soothing.length) S.soothing = DEFAULT_SOOTHING.slice();
   if (!S.memory) S.memory = { identity: {}, items: [] };
   if (!S.knowledge) S.knowledge = { custom: [] };
@@ -410,9 +479,9 @@ function sampleData() {
     { id: uid(), date: d(1), time: '08:10', type: '体征', items: { TEMP: 36.8, BP_SYS: 132, BP_DIA: 84, HR: 76, WT: 62.5 }, note: '', phaseId: '', source: 'manual', images: [] }
   ];
   st.meds = [
-    { id: 'md-tmz', name: '替莫唑胺胶囊', dose: '100mg', times: ['21:00'], cycle: { mode: '5-23', on: 5, off: 23, start: d(16) }, purpose: '辅助化疗（本周期经医生确认维持原量）', active: true, note: '睡前空腹服，前后1小时不进食' },
-    { id: 'md-lev', name: '左乙拉西坦片', dose: '0.5g', times: ['08:00', '20:00'], cycle: null, purpose: '预防癫痫', active: true, note: '不可漏服、不可骤停' },
-    { id: 'md-dex', name: '地塞米松片', dose: '0.75mg', times: ['08:00'], cycle: null, purpose: '减轻脑水肿', active: true, note: '晨服，遵医嘱减量，配合护胃药' }
+    { id: 'md-tmz', name: '替莫唑胺胶囊', dose: '100mg', times: ['21:00'], cycle: { mode: '5-23', on: 5, off: 23, start: d(16) }, purpose: '辅助化疗（本周期经医生确认维持原量）', active: true, note: '睡前空腹服，前后1小时不进食', tagId: 'tg-chemo' },
+    { id: 'md-lev', name: '左乙拉西坦片', dose: '0.5g', times: ['08:00', '20:00'], cycle: null, purpose: '预防癫痫', active: true, note: '不可漏服、不可骤停', tagId: 'tg-anti-ep' },
+    { id: 'md-dex', name: '地塞米松片', dose: '0.75mg', times: ['08:00'], cycle: null, purpose: '减轻脑水肿', active: true, note: '晨服，遵医嘱减量，配合护胃药', tagId: 'tg-aux' }
   ];
   st.medLogs = [
     { id: uid(), medId: 'md-lev', date: d(1), time: '08:00', status: 'taken' }, { id: uid(), medId: 'md-lev', date: d(1), time: '20:00', status: 'taken' },

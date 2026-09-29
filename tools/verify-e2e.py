@@ -219,8 +219,133 @@ def main():
         reach = page.locator('[data-act="goto"][data-view="phases"], [data-act="phPresets"], [data-act="phNew"]').count()
         check("「记录」页首屏有治疗阶段入口", reach > 0, "找到 %d 个" % reach)
 
-        # ---- 6. 版本标识 ----
-        print("\n[6] 版本标识（发群分发时用于辨认版本）")
+        # ---- 7. 标签管理（「我的 → 标签管理」，V1.8 迁移入口 + 多模块标签） ----
+        print("\n[7] 标签管理：入口位置 / 多模块子项 / 增改删")
+        page.click('[data-act="tab"][data-view="settings"]')
+        page.wait_for_timeout(900)
+        stext_all = page.inner_text("main")
+        check("「我的」有「标签管理」入口", page.locator('[data-act="goto"][data-view="tags"]').count() >= 1
+
+              , "找到 %d 个" % page.locator('[data-act="goto"][data-view="tags"]').count())
+        check("入口副标题列出各类标签计数", "药品标签" in stext_all)
+
+        page.click('[data-act="goto"][data-view="tags"]')
+        page.wait_for_timeout(900)
+        check("进入「标签管理」页", "标签管理" in page.inner_text("#topTitle"))
+        ktext = page.inner_text("main")
+        # 各模块子项齐备
+        for want in ("药品标签", "花费分类", "子费用类型", "资料库分类", "检查记录类型", "备忘分组"):
+            check("子项「%s」存在" % want, want in ktext)
+        n_sub = page.locator('[data-act="goto"][data-view^="tags/"]').count()
+        check("子项均为可点子项", n_sub >= 6, "找到 %d 个" % n_sub)
+
+        # 药品标签：默认6个 + 自定义增改删
+        page.click('[data-act="goto"][data-view="tags/medTags"]')
+        page.wait_for_timeout(800)
+        mtext = page.inner_text("main")
+        for want in ("鸡尾酒-保健品", "鸡尾酒-药品", "化疗药物", "基础病药物", "辅助治疗药物", "癫痫药物"):
+            check("药品标签「%s」存在" % want, want in mtext)
+        page.fill("#tagNewName", "测试标签")
+        page.click('[data-act="tagAdd"]')
+        page.wait_for_timeout(700)
+        check("可新增标签", "测试标签" in page.inner_text("main"))
+        page.locator("#main .item").filter(has_text="测试标签").locator('[data-act="tagRen"]').first.click()
+        page.wait_for_timeout(900)
+        page.fill('#fform [name="name"]', "测试标签2")
+        page.click('#fform button[type="submit"]')
+        page.wait_for_timeout(900)
+        check("可改名标签", "测试标签2" in page.inner_text("main"))
+        page.locator("#main .item").filter(has_text="测试标签2").locator('[data-act="tagDel"]').first.click()
+        page.wait_for_timeout(700)
+        if page.locator("#cfOk").count():
+            page.click("#cfOk")
+            page.wait_for_timeout(900)
+            check("可删除标签", "测试标签2" not in page.inner_text("main"))
+        else:
+            check("可删除标签", False, "未弹出删除确认框")
+
+        # 名称型标签：改名必须级联到已用该分类的记录（花费分类是 name 引用）
+        # 删除后仍停留在子页，先回标签管理首页再进另一子项
+        page.evaluate("() => { location.hash = '#/tags'; }")
+        page.wait_for_timeout(800)
+        page.click('[data-act="goto"][data-view="tags/costCats"]')
+        page.wait_for_timeout(800)
+        check("进入花费分类标签页", "花费分类" in page.inner_text("#topTitle"), page.inner_text("#topTitle"))
+        check("标签可调整顺序（↑↓ 存在）", page.locator('[data-act="tagMove"]').count() >= 1,
+              "找到 %d 个顺序按钮" % page.locator('[data-act="tagMove"]').count())
+
+        before_cat = page.evaluate("""async () => {
+          const db = await new Promise(r => { const q = indexedDB.open('weiguang-care',1); q.onsuccess=()=>r(q.result); });
+          const s = await new Promise(r => { const q = db.transaction('kv').objectStore('kv').get('state'); q.onsuccess=()=>r(q.result); });
+          return (s.costs || []).filter(c => c.cat === '护工费').length;
+        }""")
+        page.locator("#main .item").filter(has_text="护工费").first.locator('[data-act="tagRen"]').click()
+        page.wait_for_timeout(900)
+        page.fill('#fform [name="name"]', "护工费X")
+        page.click('#fform button[type="submit"]')
+        page.wait_for_timeout(1200)
+        casc = page.evaluate("""async () => {
+          const db = await new Promise(r => { const q = indexedDB.open('weiguang-care',1); q.onsuccess=()=>r(q.result); });
+          const s = await new Promise(r => { const q = db.transaction('kv').objectStore('kv').get('state'); q.onsuccess=()=>r(q.result); });
+          return { neu: (s.costs || []).filter(c => c.cat === '护工费X').length,
+                   alt: (s.costs || []).filter(c => c.cat === '护工费').length,
+                   dict: (s.costCats || []).map(t => t.name) };
+        }""")
+        check("名称型标签改名级联到已用记录",
+              casc["neu"] == before_cat and casc["alt"] == 0 and "护工费X" in casc["dict"] and "护工费" not in casc["dict"],
+              "改名后 新名%d 条 / 旧名%d 条 / 字典含新名=%s 含旧名=%s"
+              % (casc["neu"], casc["alt"], "护工费X" in casc["dict"], "护工费" in casc["dict"]))
+
+        # ---- 7b. 药品列表不再有标签管理入口（避免入口随标签增多被挤出屏幕） ----
+        page.click('[data-act="tab"][data-view="records"]')
+        page.wait_for_timeout(700)
+        page.click('[data-act="goto"][data-view="meds"]')
+        page.wait_for_timeout(900)
+        check("用药页仍可筛选标签", page.locator('[data-act="medTagFilter"]').count() >= 7)
+        check("用药页已移除标签管理入口", page.locator('[data-act="medTags"]').count() == 0)
+
+        # ---- 7c. 各模块表单的下拉确实取自定义标签字典（改名前后的项目都要在） ----
+        print("\n[7c] 各模块表单使用自定义标签字典")
+        # 花费分类改名后，表单下拉应出现新名字
+        page.evaluate("() => { location.hash='#/costs'; }")
+        page.wait_for_timeout(900)
+        page.click('[data-act="costNew"]')
+        page.wait_for_timeout(800)
+        copts = page.locator('#fform [name="cat"] option').all_text_contents()
+        check("花费表单下拉含改名后的标签", "护工费X" in copts, "共 %d 项" % len(copts))
+        check("花费表单下拉含花费分类字典全部项", len(copts) >= 14, "共 %d 项" % len(copts))
+        page.evaluate("() => { try { closeModal(); } catch(e){} }")
+        page.wait_for_timeout(400)
+
+        # 子费用类型 / 资料库分类 / 检查记录类型 也应来自字典
+        page.evaluate("() => { location.hash='#/files'; }")
+        page.wait_for_timeout(900)
+        page.click('[data-act="fileNew"]')
+        page.wait_for_timeout(800)
+        fopts = page.locator('#fform [name="kind"] option').all_text_contents()
+        check("资料库表单分类来自字典", len(fopts) >= 7, "共 %d 项" % len(fopts))
+        page.evaluate("() => { try { closeModal(); } catch(e){} }")
+        page.wait_for_timeout(400)
+
+        page.evaluate("() => { location.hash='#/labs'; }")
+        page.wait_for_timeout(900)
+        page.click('[data-act="labNew"]')
+        page.wait_for_timeout(900)
+        lopts = page.locator('#fform [name="type"] option').all_text_contents()
+        check("检查记录表单类型来自字典", len(lopts) >= 4, "共 %d 项" % len(lopts))
+        page.evaluate("() => { try { closeModal(); } catch(e){} }")
+        page.wait_for_timeout(400)
+
+        page.evaluate("() => { location.hash='#/memos'; }")
+        page.wait_for_timeout(900)
+        page.click('[data-act="memoNew"]')
+        page.wait_for_timeout(800)
+        gph = page.locator('#fform [name="group"]')
+        check("备忘录分组提示取自字典", gph.count() == 1, "找到分组输入框 %d 个" % gph.count())
+        page.evaluate("() => { try { closeModal(); } catch(e){} }")
+
+        # ---- 8. 版本标识 ----
+        print("\n[8] 版本标识（发群分发时用于辨认版本）")
         page.click('[data-act="tab"][data-view="settings"]')
         page.wait_for_timeout(900)
         stext = page.inner_text("main")

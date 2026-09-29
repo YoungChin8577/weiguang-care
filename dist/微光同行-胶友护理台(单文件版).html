@@ -319,7 +319,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 /* ---------- 版本与品牌（唯一版本源，发版时只改这里） ---------- */
-const APP_VERSION = 'V1.6';
+const APP_VERSION = 'V1.8';
 const APP_NAME = '微光同行 · 胶友护理台';
 const APP_BRAND = '胶友互助 · 微光同行病友群工具';
 
@@ -955,28 +955,96 @@ const TIMELINE_TYPES = [
   { v: '化疗', c: 't-ct' }, { v: '复查', c: 't-fu' }, { v: '影像(MRI/CT)', c: 't-im' }, { v: '其他', c: 't-ot' }
 ];
 function typeTagClass(v) { const t = TIMELINE_TYPES.find(x => x.v === v); return t ? t.c : 't-ot'; }
-const COST_CATS = ['治疗费', '手术费', '放射治疗费', '化疗药费', '药品费', '检查检验费', '床位费', '护工费', '医材耗材费', '餐食费', '营养保健品', '交通食宿', '康复护理', '其他'];
-/* 住院/门诊费用分项分类（与花费台账分类对齐，保留药费/化验检查拆分） 与 关键资料类型 */
-const TL_COST_CATS = ['床位费', '住院用药', '出院带药', '药品费', '手术费', '治疗费', '放射治疗费', '化疗药费', '化验费', '检查费', '医材耗材费', '餐食费', '护理费', '护工费', '输血费', '营养保健品', '交通食宿', '康复护理', '其他'];
-const TL_DOC_KINDS = ['发票', '病历/出院小结', '诊断证明', '费用清单', '检查报告', '其他'];
-/* 花费子费用类型（护工费与护理费是两回事：护工=聘请的照护人员，护理=医院护理服务） */
-const SUB_CATS = ['护工费', '护理费', '餐食费', '交通费', '耗材费', '营养品', '陪护用品', '其他'];
+/* ---------- 标签（分类）字典 ----------
+   统一在「我的 → 标签管理」（js/modules/tags.js）维护。两种引用方式：
+   · mode='id'   记录里存标签 id（药品标签）→ 改名自动同步，删除后该记录降为"未分类"
+   · mode='name' 记录里存标签名（花费/子费用/资料/检查类型/备忘分组）→ 改名级联改写记录；
+                 删除前必须没有记录在用，避免把已有记录的分类弄丢
+   下面只提供"首次初始化"的默认名；用户可自由增改，清空后不会被重建。 */
+const DEFAULT_COST_CATS = ['治疗费', '手术费', '放射治疗费', '化疗药费', '药品费', '检查检验费', '床位费', '护工费', '医材耗材费', '餐食费', '营养保健品', '交通食宿', '康复护理', '其他'];
+const DEFAULT_SUB_CATS = ['护工费', '护理费', '餐食费', '交通费', '耗材费', '营养品', '陪护用品', '其他'];
+const DEFAULT_FILE_KINDS = ['病历', '检查报告', '影像资料', '出院小结', '发票收据', '证件', '其他'];
+const DEFAULT_LAB_TYPES = ['血常规', '肝肾功能', '体征', '其他'];
+const DEFAULT_MEMO_GROUPS = ['医疗', '费用报销', '生活照护', '证件资料'];
+/* 各类标签的注册表：key=状态字段名，mode=引用方式，users()=会用到该标签的记录集合 */
+const TAG_KINDS = [
+  { key: 'medTags', name: '药品标签', icon: '💊', mode: 'id', users: () => S.meds, field: 'tagId',
+    purpose: '给药品分类（如化疗药物 / 癫痫药物 / 鸡尾酒-保健品），药品列表可按标签筛选。', placeholder: '如：靶向药' },
+  { key: 'costCats', name: '花费分类', icon: '💰', mode: 'name', users: () => S.costs, field: 'cat',
+    purpose: '花费台账的分类，同时用于按分类统计与报销导出。', placeholder: '如：中医治疗费' },
+  { key: 'subCats', name: '子费用类型', icon: '🧮', mode: 'name', users: () => S.costs.flatMap(c => c.sub || []), field: 'cat',
+    purpose: '一笔大花费拆成多笔子费用时用的类型（护工费按周、餐食费、耗材费等）。', placeholder: '如：康复器具' },
+  { key: 'fileKinds', name: '资料库分类', icon: '📁', mode: 'name', users: () => S.files, field: 'kind',
+    purpose: '病历、检查报告、发票、证件等资料的归档分类。', placeholder: '如：基因检测报告' },
+  { key: 'labTypes', name: '检查记录类型', icon: '🩸', mode: 'name', users: () => S.labs, field: 'type',
+    purpose: '检查记录的类型标签（血常规、肝肾功能、体征…）。', placeholder: '如：凝血功能' },
+  { key: 'memoGroups', name: '备忘分组', icon: '📝', mode: 'name', users: () => S.memos, field: 'group',
+    purpose: '备忘录的分组建议清单（备忘分组仍可自由手填，这里只维护常用项）。', placeholder: '如：康复训练' }
+];
+function TAG_KIND(key) { return TAG_KINDS.find(k => k.key === key) || null; }
+function tagList(key) { return S[key] || []; }
+function tagNames(key) { return (S[key] || []).map(t => t.name); }
+function tagUsageCount(key, t) {
+  const k = TAG_KIND(key);
+  if (!k) return 0;
+  const v = k.mode === 'id' ? t.id : t.name;
+  return k.users().filter(r => (r[k.field] || '') === v).length;
+}
+/* 改名：id 模式无需级联；name 模式把已用该名的记录一并改写 */
+function renameTag(key, t, name) {
+  const k = TAG_KIND(key);
+  if (!k) return 0;
+  const old = t.name;
+  t.name = name;
+  if (k.mode !== 'name') return 0;
+  let n = 0;
+  k.users().forEach(r => { if ((r[k.field] || '') === old) { r[k.field] = name; n++; } });
+  return n;
+}
+function ensureTagDicts() {
+  /* 药品标签（V1.7 起） */
+  if (!Array.isArray(S.medTags)) S.medTags = DEFAULT_MED_TAGS.map(t => ({ ...t }));
+  /* 其余为名称型字典，id 仅内部用，按 key+序号生成即可 */
+  const defs = { costCats: DEFAULT_COST_CATS, subCats: DEFAULT_SUB_CATS, fileKinds: DEFAULT_FILE_KINDS, labTypes: DEFAULT_LAB_TYPES, memoGroups: DEFAULT_MEMO_GROUPS };
+  for (const key in defs) {
+    if (!Array.isArray(S[key])) S[key] = defs[key].map((n, i) => ({ id: key + '-' + i, name: n }));
+  }
+}
+/* 下拉选项：字典项 + （编辑旧记录时）把当前值补进来，避免历史值在改名/删除后"消失" */
+function tagOptions(key, cur) {
+  const list = tagNames(key).slice();
+  if (cur && !list.includes(cur)) list.unshift(cur);
+  return list;
+}
 /* 住院/门诊分项分类 → 花费台账分类（对齐名直接沿用，旧名/拆分名做映射） */
 function tlCatToCostCat(cat) {
-  if (COST_CATS.includes(cat)) return cat;
+  if (tagNames('costCats').includes(cat)) return cat;
   return ({ '住院用药': '药品费', '出院带药': '药品费', '化验费': '检查检验费', '检查费': '检查检验费', '材料耗材费': '医材耗材费', '护理费': '康复护理', '输血费': '治疗费' })[cat] || '治疗费';
 }
+/* 住院/门诊费用分项分类（与花费台账分类对齐，保留药费/化验检查拆分） 与 关键资料类型。
+   这两组是「住院/门诊」表单内的细分选项，不属于用户自定义标签体系，故保留为常量。 */
+const TL_COST_CATS = ['床位费', '住院用药', '出院带药', '药品费', '手术费', '治疗费', '放射治疗费', '化疗药费', '化验费', '检查费', '医材耗材费', '餐食费', '护理费', '护工费', '输血费', '营养保健品', '交通食宿', '康复护理', '其他'];
+const TL_DOC_KINDS = ['发票', '病历/出院小结', '诊断证明', '费用清单', '检查报告', '其他'];
+/* 药品标签（分类）字典：在「我的 → 标签管理 → 药品标签」维护；药品通过 tagId 引用，改名自动同步 */
+const DEFAULT_MED_TAGS = [
+  { id: 'tg-cocktail-supp', name: '鸡尾酒-保健品' },
+  { id: 'tg-cocktail-drug', name: '鸡尾酒-药品' },
+  { id: 'tg-chemo', name: '化疗药物' },
+  { id: 'tg-chronic', name: '基础病药物' },
+  { id: 'tg-aux', name: '辅助治疗药物' },
+  { id: 'tg-anti-ep', name: '癫痫药物' }
+];
 const MED_PRESETS = [
-  { name: '替莫唑胺（化疗药）', note: '三种模式可选：标准5+23周期 / 每日小剂量连续 / 7+7（服7休7），添加后在"用法/周期模式"中切换；睡前空腹服', cycle: true, times: '21:00' },
-  { name: '左乙拉西坦（抗癫痫）', note: '每日固定时间，不可漏服、不可骤停', times: '08:00,20:00' },
-  { name: '丙戊酸钠（抗癫痫）', note: '遵医嘱定时服用，不可骤停；注意复查血药浓度与肝功能', times: '08:00,20:00' },
-  { name: '西咪替丁（护胃）', note: '护胃（H2受体拮抗剂）；常与激素等对胃有刺激的药物配合使用，具体遵医嘱', times: '08:00,20:00' },
-  { name: '昂丹司琼（止吐）', note: '化疗前后按医嘱使用', times: '08:00,20:00' },
-  { name: '利可君（升白）', note: '白细胞低下时按医嘱服用', times: '08:00,20:00' },
-  { name: '马来酸阿伐曲泊帕片（升血小板）', note: '升血小板（TPO受体激动剂）；血小板低下时按医嘱服用，通常与食物同服', times: '08:00' },
-  { name: '乳果糖口服液（通便）', note: '防治便秘（激素/止吐药期间常见）；早餐时服用，按效果调整剂量', times: '08:00' },
-  { name: '甘露醇（脱水降颅压）', note: '按医嘱使用，注意补液', times: '' },
-  { name: '多糖蛋白/营养补充', note: '营养支持', times: '08:00' }
+  { name: '替莫唑胺（化疗药）', note: '三种模式可选：标准5+23周期 / 每日小剂量连续 / 7+7（服7休7），添加后在"用法/周期模式"中切换；睡前空腹服', cycle: true, times: '21:00', tag: 'tg-chemo' },
+  { name: '左乙拉西坦（抗癫痫）', note: '每日固定时间，不可漏服、不可骤停', times: '08:00,20:00', tag: 'tg-anti-ep' },
+  { name: '丙戊酸钠（抗癫痫）', note: '遵医嘱定时服用，不可骤停；注意复查血药浓度与肝功能', times: '08:00,20:00', tag: 'tg-anti-ep' },
+  { name: '西咪替丁（护胃）', note: '护胃（H2受体拮抗剂）；常与激素等对胃有刺激的药物配合使用，具体遵医嘱', times: '08:00,20:00', tag: 'tg-aux' },
+  { name: '昂丹司琼（止吐）', note: '化疗前后按医嘱使用', times: '08:00,20:00', tag: 'tg-aux' },
+  { name: '利可君（升白）', note: '白细胞低下时按医嘱服用', times: '08:00,20:00', tag: 'tg-aux' },
+  { name: '马来酸阿伐曲泊帕片（升血小板）', note: '升血小板（TPO受体激动剂）；血小板低下时按医嘱服用，通常与食物同服', times: '08:00', tag: 'tg-aux' },
+  { name: '乳果糖口服液（通便）', note: '防治便秘（激素/止吐药期间常见）；早餐时服用，按效果调整剂量', times: '08:00', tag: 'tg-aux' },
+  { name: '甘露醇（脱水降颅压）', note: '按医嘱使用，注意补液', times: '', tag: 'tg-aux' },
+  { name: '多糖蛋白/营养补充', note: '营养支持', times: '08:00', tag: 'tg-cocktail-supp' }
 ];
 const SYMPTOM_PRESETS = [
   { id: 'epilepsy', name: '癫痫发作', icon: '⚡', fields: [{ key: 'duration', label: '持续时间（分钟）', type: 'number', hint: '>5分钟或连续发作未清醒 → 立即拨打120' }, { key: 'form', label: '发作形式', type: 'select', options: ['全身大发作', '局部抽搐', '愣神/失神', '其他'] }, { key: 'trigger', label: '可能的诱因', type: 'text' }, { key: 'handle', label: '处理方式', type: 'select', options: ['自行缓解（指南：单次短发作不需紧急用药）', '服用日常抗癫痫药', '使用备用急救药（地西泮鼻喷/咪达唑仑口腔膜，遵医嘱）', '呼叫120', '送医', '其他'] }, { key: 'after', label: '发作后状态', type: 'text', placeholder: '如：昏睡1小时，醒后意识清楚' }] },
@@ -1014,6 +1082,7 @@ const DEFAULT_SOOTHING = [
 ];
 function ensureDefaults() {
   if (!S.schedule || !S.schedule.length) S.schedule = JSON.parse(JSON.stringify(DEFAULT_SCHEDULE));
+  ensureTagDicts(); /* 各模块标签（分类）字典：老备份/老版本无该字段时补默认项，用户清空不重建 */
   if (!S.soothing || !S.soothing.length) S.soothing = DEFAULT_SOOTHING.slice();
   if (!S.memory) S.memory = { identity: {}, items: [] };
   if (!S.knowledge) S.knowledge = { custom: [] };
@@ -1066,9 +1135,9 @@ function sampleData() {
     { id: uid(), date: d(1), time: '08:10', type: '体征', items: { TEMP: 36.8, BP_SYS: 132, BP_DIA: 84, HR: 76, WT: 62.5 }, note: '', phaseId: '', source: 'manual', images: [] }
   ];
   st.meds = [
-    { id: 'md-tmz', name: '替莫唑胺胶囊', dose: '100mg', times: ['21:00'], cycle: { mode: '5-23', on: 5, off: 23, start: d(16) }, purpose: '辅助化疗（本周期经医生确认维持原量）', active: true, note: '睡前空腹服，前后1小时不进食' },
-    { id: 'md-lev', name: '左乙拉西坦片', dose: '0.5g', times: ['08:00', '20:00'], cycle: null, purpose: '预防癫痫', active: true, note: '不可漏服、不可骤停' },
-    { id: 'md-dex', name: '地塞米松片', dose: '0.75mg', times: ['08:00'], cycle: null, purpose: '减轻脑水肿', active: true, note: '晨服，遵医嘱减量，配合护胃药' }
+    { id: 'md-tmz', name: '替莫唑胺胶囊', dose: '100mg', times: ['21:00'], cycle: { mode: '5-23', on: 5, off: 23, start: d(16) }, purpose: '辅助化疗（本周期经医生确认维持原量）', active: true, note: '睡前空腹服，前后1小时不进食', tagId: 'tg-chemo' },
+    { id: 'md-lev', name: '左乙拉西坦片', dose: '0.5g', times: ['08:00', '20:00'], cycle: null, purpose: '预防癫痫', active: true, note: '不可漏服、不可骤停', tagId: 'tg-anti-ep' },
+    { id: 'md-dex', name: '地塞米松片', dose: '0.75mg', times: ['08:00'], cycle: null, purpose: '减轻脑水肿', active: true, note: '晨服，遵医嘱减量，配合护胃药', tagId: 'tg-aux' }
   ];
   st.medLogs = [
     { id: uid(), medId: 'md-lev', date: d(1), time: '08:00', status: 'taken' }, { id: uid(), medId: 'md-lev', date: d(1), time: '20:00', status: 'taken' },
@@ -1880,7 +1949,7 @@ function openLabForm(items, bp, images, source, editId, rec) {
   fields.push({ type: 'collapse', label: '基本信息', open: true });
   fields.push({ key: 'date', label: '日期', type: 'date', value: rec ? rec.date : todayStr(), required: true });
   fields.push({ key: 'time', label: '时间', type: 'time', value: rec ? rec.time : nowTime() });
-  fields.push({ key: 'type', label: '记录类型', type: 'select', options: ['血常规', '肝肾功能', '体征', '其他'], value: rec ? rec.type : guessLabType(items) });
+  fields.push({ key: 'type', label: '记录类型', type: 'select', options: tagOptions('labTypes', rec && rec.type), value: rec ? rec.type : guessLabType(items), hint: '类型可自定义：「我的 → 标签管理 → 检查记录类型」' });
   fields.push({ key: 'phaseId', label: '所属治疗阶段', type: 'select', options: phaseOptions(), value: rec ? rec.phaseId : (activePhase() || {}).id || '' });
   LAB_GROUPS.forEach((g, gi) => {
     fields.push({ type: 'collapse', label: g.name + (groupHasValue(g) ? '（已填 ' + g.keys.filter(k => items[k] != null && items[k] !== '').length + ' 项）' : ''), open: gi === 0 || groupHasValue(g) });
@@ -2001,6 +2070,14 @@ Actions.ocrParse = () => {
 /* ============ 用药管理 ============ */
 Routes.meds = { title: '用药管理', tab: 'records', back: true, render: renderMeds };
 
+/* ---------- 药品标签（分类）：字典在 S.medTags，统一在「我的 → 标签管理 → 药品标签」维护 ---------- */
+let medTagSel = ''; /* 列表筛选：''=全部，否则按标签 id 过滤 */
+function medTag(id) { return (S.medTags || []).find(x => x.id === id) || null; }
+function medTagChip(m) {
+  const t = medTag(m && m.tagId);
+  return t ? '<span class="chip ' + tagChipCls(t.id) + '">' + esc(t.name) + '</span>' : '';
+}
+
 function medCycleInfo(m, date) {
   const c = m.cycle;
   if (!c || !c.start) return null;
@@ -2119,10 +2196,17 @@ function renderMeds() {
       '<p class="tiny muted" style="max-width:60%;margin:0">抗癫痫药漏服是发作复发的常见诱因，请尽量固定时间服药。</p></div>');
   }
 
-  /* 药品列表 */
-  const act = S.meds.filter(m => m.active !== false);
-  const inact = S.meds.filter(m => m.active === false);
-  html += '<div class="sec-title">在用药品（' + act.length + '）</div>';
+  /* 药品列表（支持按标签筛选） */
+  if (medTagSel && !medTag(medTagSel)) medTagSel = ''; /* 标签被删除后自动回到"全部" */
+  const byTag = m => !medTagSel || m.tagId === medTagSel;
+  const act = S.meds.filter(m => m.active !== false && byTag(m));
+  const inact = S.meds.filter(m => m.active === false && byTag(m));
+  html += '<div class="sec-title">在用药品（' + act.length + (medTagSel ? ' / 共' + S.meds.filter(m => m.active !== false).length : '') + '）</div>';
+  /* 标签筛选条：全部 + 各标签（标签的增删改在「我的 → 标签管理 → 药品标签」） */
+  html += '<div class="chips-scroll" style="margin:0 0 8px">' +
+    '<span class="chip' + (medTagSel ? '' : ' on') + '" data-act="medTagFilter" data-tag="">全部</span>' +
+    (S.medTags || []).map(t => '<span class="chip' + (medTagSel === t.id ? ' on' : '') + '" data-act="medTagFilter" data-tag="' + t.id + '">' + esc(t.name) + '</span>').join('') +
+    '</div>';
   html += card('', act.length ? act.map(m => {
     const ci = medCycleInfo(m, t);
     let stockTxt = '';
@@ -2132,12 +2216,12 @@ function renderMeds() {
     } else if (m.stock && m.stock.mode === 'days') stockTxt = '<span class="chip blue">每' + m.stock.days + '天核对余量</span>';
     else if (m.stock) stockTxt = '<span class="chip">余量 ' + (+m.stock.qty || 0) + (m.doseUnit || '') + '</span>';
     return '<div class="item" data-act="medDetail" data-id="' + m.id + '">' +
-      '<span class="ic">' + (ci ? '🧪' : '💊') + '</span><div class="bd"><div class="tt">' + esc(m.name) + ' <span class="tiny muted">' + esc(m.dose || '') + '</span> ' + stockTxt + (m.selfpay ? '<span class="chip red">自费</span>' : '') + '</div>' +
+      '<span class="ic">' + (ci ? '🧪' : '💊') + '</span><div class="bd"><div class="tt">' + esc(m.name) + ' <span class="tiny muted">' + esc(m.dose || '') + '</span> ' + medTagChip(m) + stockTxt + (m.selfpay ? '<span class="chip red">自费</span>' : '') + '</div>' +
       '<div class="sub">' + ((m.times && m.times.length) ? m.times.join(' / ') : '按需服用') + (m.spec ? ' · ' + esc(m.spec) : '') + (m.purpose ? ' · ' + esc(m.purpose) : '') + '</div>' +
       (ci ? '<div class="sub"><span class="chip blue">' + medCycleText(m) + '</span></div>' : '') + '</div><span class="rt">›</span></div>';
-  }).join('') : emptyBox('💊', '点击右上角"＋ 添加"建立药品清单，常用药品有模板')) ;
+  }).join('') : emptyBox('💊', medTagSel ? '这个标签下还没有药品，换个标签看看，或编辑药品指派标签' : '点击右上角"＋ 添加"建立药品清单，常用药品有模板')) ;
   if (inact.length) html += '<div class="sec-title">已停用</div>' + card('', inact.map(m =>
-    '<div class="item" data-act="medDetail" data-id="' + m.id + '"><span class="ic">🚫</span><div class="bd"><div class="tt" style="opacity:.6">' + esc(m.name) + '</div><div class="sub">' + esc(m.purpose || '') + '</div></div><span class="rt">›</span></div>').join(''));
+    '<div class="item" data-act="medDetail" data-id="' + m.id + '"><span class="ic">🚫</span><div class="bd"><div class="tt" style="opacity:.6">' + esc(m.name) + '</div><div class="sub">' + medTagChip(m) + ' ' + esc(m.purpose || '') + '</div></div><span class="rt">›</span></div>').join(''));
   return html;
 }
 Actions.medDetail = el => {
@@ -2147,6 +2231,7 @@ Actions.medDetail = el => {
   const ci = medCycleInfo(m, t);
   openSheet('<div class="sheet-head"><b>' + esc(m.name) + '</b><button type="button" class="xbtn" data-act="modalClose">✕</button></div><div class="pad">' +
     '<table class="tb"><tr><th>剂量</th><td>' + esc(m.dose || '—') + (m.spec ? ' <span class="tiny muted">规格：' + esc(m.spec) + '</span>' : '') + '</td></tr>' +
+    '<tr><th>标签</th><td>' + (medTagChip(m) || '<span class="tiny muted">未分类（可在"编辑"中指派）</span>') + '</td></tr>' +
     '<tr><th>服药时间</th><td>' + ((m.times || []).join(' / ') || '按需') + '</td></tr>' +
     (m.selfpay ? '<tr><th>费用</th><td><span class="chip red">自费</span></td></tr>' : '') +
     (m.stock ? '<tr><th>余量</th><td><b>' + (+m.stock.qty || 0) + ' ' + (m.doseUnit || '片') + '</b>' + (m.stock.mode === 'auto' ? ' · 按用量推算（剩≤' + Math.max(1, +m.stock.days || 5) + '天预警）' : m.stock.mode === 'days' ? ' · 每' + m.stock.days + '天核对' : '') + '</td></tr>' : '') +
@@ -2211,6 +2296,7 @@ function openMedForm(m, modeOverride, isEditArg) {
     fields: [
       { key: 'name', label: '药品名称', type: 'text', value: m.name, required: true, placeholder: '如：左乙拉西坦片' },
       { key: 'spec', label: '规格（选填，如 0.5g×30片/盒）', type: 'text', value: m.spec || '' },
+      { key: 'tag', label: '药品标签（分类）', type: 'select', options: [{ v: '', t: '未分类' }].concat((S.medTags || []).map(t => ({ v: t.id, t: t.name }))), value: m.tagId || '', hint: '标签可自定义：药品列表「🏷 标签管理」里可新增/改名/删除' },
       { key: 'mode', label: '用法 / 周期模式', type: 'select', options: MED_MODES, value: mode0 },
       { key: 'freq', label: '每日几次', type: 'select', options: [{ v: '1', t: '每日1次' }, { v: '2', t: '每日2次' }, { v: '3', t: '每日3次' }], value: String(m.freq || Math.min(3, Math.max(1, (m.times || []).length)) || 1) },
       { key: 'perDose', label: '每次剂量（几）', type: 'select', options: ['1', '2', '3', '4', '5'].map(v => ({ v, t: v })), value: String(m.perDose || 1) },
@@ -2261,6 +2347,7 @@ function openMedForm(m, modeOverride, isEditArg) {
       const stock = (stMode !== 'none' || stockQty > 0) ? { qty: stockQty, mode: stMode, days: +data.stockDays || 7, since: (m.stock && m.stock.since) || todayStr() } : null;
       const obj = {
         id: isEdit ? m.id : uid(), name: data.name.trim(), spec: (data.spec || '').trim(),
+        tagId: medTag(data.tag) ? data.tag : '',
         dose: '每次' + perDose + doseUnit, freq, perDose, doseUnit, selfpay: !!data.selfpay,
         times: mode === 'none' ? [] : times,
         purpose: data.purpose.trim(), cycle, note: data.note.trim(), active: isEdit ? m.active : true, stock
@@ -2289,10 +2376,13 @@ Actions.medPreset = el => {
   closeModal();
   setTimeout(() => openMedForm({
     name: p.name.split('（')[0], dose: '', times: (p.times || '').split(',').filter(Boolean), purpose: p.name.match(/（(.+?)）/)?.[1] || '',
-    note: p.note || '', cycle: p.cycle ? { mode: '5-23', on: 5, off: 23, start: '' } : null
+    note: p.note || '', cycle: p.cycle ? { mode: '5-23', on: 5, off: 23, start: '' } : null, tagId: medTag(p.tag) ? p.tag : ''
   }, p.cycle ? '5-23' : ((p.times || '').trim() ? 'fixed' : 'none')), 200);
 };
 Actions.medCustom = () => { closeModal(); setTimeout(() => openMedForm(null), 200); };
+
+/* 筛选：标签的增/改/删统一在「我的 → 标签管理 → 药品标签」（js/modules/tags.js） */
+Actions.medTagFilter = el => { medTagSel = el.dataset.tag || ''; render(); };
 
 </script>
 <script>
@@ -2858,7 +2948,7 @@ function openCostForm(x) {
     title: isEdit ? '编辑支出' : '记一笔花费',
     fields: [
       { key: 'date', label: '日期', type: 'date', value: x.date || todayStr(), required: true },
-      { key: 'cat', label: '分类', type: 'select', options: COST_CATS, value: x.cat || '治疗费' },
+      { key: 'cat', label: '分类', type: 'select', options: tagOptions('costCats', x.cat), value: x.cat || (tagNames('costCats')[0] || '其他'), hint: '分类可自定义：「我的 → 标签管理 → 花费分类」' },
       { key: 'amount', label: '金额（元）', type: 'number', value: x.amount, required: true, step: '0.01' },
       { key: 'phaseId', label: '所属治疗阶段', type: 'select', options: phaseOptions(), value: x.phaseId || (activePhase() || {}).id || '' },
       { key: 'tlId', label: '关联住院/门诊记录', type: 'select', options: [{ v: '', t: '不关联' }].concat([...S.timeline].sort((a, b) => (b.date || '').localeCompare(a.date || '')).map(t => ({ v: t.id, t: fmtDay(t.date) + ' ' + t.title }))), value: x.tlId || '' },
@@ -2909,7 +2999,7 @@ function costSubForm(costId, sub) {
   sub = sub || {};
   openForm({ title: isEdit ? '编辑子费用' : '添加子费用', fields: [
     { key: 'date', label: '日期', type: 'date', value: sub.date || todayStr(), required: true },
-    { key: 'cat', label: '子费用类型', type: 'select', options: SUB_CATS, value: sub.cat || '护工费', hint: '护工费=聘请的照护人员；护理费=医院护理服务，两者分开统计' },
+    { key: 'cat', label: '子费用类型', type: 'select', options: tagOptions('subCats', sub.cat), value: sub.cat || (tagNames('subCats')[0] || '其他'), hint: '护工费=聘请的照护人员；护理费=医院护理服务，两者分开统计' },
     { key: 'label', label: '说明（选填，如：第2周 / 张阿姨）', type: 'text', value: sub.label || '' },
     { key: 'amount', label: '金额（元）', type: 'number', required: true, value: sub.amount },
     { key: 'note', label: '备注', type: 'text', value: sub.note || '' }
@@ -2964,8 +3054,9 @@ Actions.costCsv = () => {
 /* ============ 资料库（病历照片/文件存储） ============ */
 Routes.files = { title: '资料库', tab: 'records', back: true, render: renderFiles };
 const FL = { kind: '' };
-const FILE_KINDS = ['病历', '检查报告', '影像资料', '出院小结', '发票收据', '证件', '其他'];
+/* 资料库分类：用户可自定义（「我的 → 标签管理 → 资料库分类」）；图标按名字匹配，未知名字用兜底图标 */
 const FILE_ICONS = { 病历: '📋', 检查报告: '🩻', 影像资料: '🎞️', 出院小结: '📄', 发票收据: '🧾', 证件: '🪪', 其他: '📁' };
+function fileIcon(kind) { return FILE_ICONS[kind] || '📁'; }
 
 function renderFiles() {
   let list = [...S.files].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
@@ -2975,13 +3066,13 @@ function renderFiles() {
     '<p class="small muted" style="margin:0 0 10px">门诊病历、出院小结、检查报告、影像光盘封面、发票…拍照或上传文件（支持 PDF），按阶段分类永久保存，换手机前记得导出备份。</p>' +
     '<div class="rowgap"><button class="btn" data-act="fileNew">＋ 上传/拍照</button></div>');
   html += '<div class="chips-scroll" style="margin-bottom:10px"><span class="chip' + (FL.kind === '' ? ' on' : '') + '" data-act="fileFilter" data-id="">全部(' + S.files.length + ')</span>' +
-    FILE_KINDS.map(k => { const n = S.files.filter(x => x.kind === k).length; return n ? '<span class="chip' + (FL.kind === k ? ' on' : '') + '" data-act="fileFilter" data-id="' + k + '">' + FILE_ICONS[k] + ' ' + k + '(' + n + ')</span>' : ''; }).join('') + '</div>';
+    tagNames('fileKinds').map(k => { const n = S.files.filter(x => x.kind === k).length; return n ? '<span class="chip' + (FL.kind === k ? ' on' : '') + '" data-act="fileFilter" data-id="' + esc(k) + '">' + fileIcon(k) + ' ' + esc(k) + '(' + n + ')</span>' : ''; }).join('') + '</div>';
   html += list.length ? card('', list.map(x => {
     const thumb = (x.images || [])[0];
     const isImg = thumb && thumb.startsWith('data:image');
     return '<div class="item" data-act="fileDetail" data-id="' + x.id + '">' +
-      (thumb ? '<span class="ic"><img src="' + thumb + '" style="width:44px;height:44px;object-fit:cover;border-radius:9px"></span>' : '<span class="ic">' + (FILE_ICONS[x.kind] || '📁') + '</span>') +
-      '<div class="bd"><div class="tt">' + esc(x.name) + '</div><div class="sub">' + (FILE_ICONS[x.kind] || '') + ' ' + esc(x.kind) + ' · ' + fmtDay(x.date) + ' · ' + (x.images || []).length + '个文件</div>' +
+      (thumb ? '<span class="ic"><img src="' + thumb + '" style="width:44px;height:44px;object-fit:cover;border-radius:9px"></span>' : '<span class="ic">' + fileIcon(x.kind) + '</span>') +
+      '<div class="bd"><div class="tt">' + esc(x.name) + '</div><div class="sub">' + fileIcon(x.kind) + ' ' + esc(x.kind) + ' · ' + fmtDay(x.date) + ' · ' + (x.images || []).length + '个文件</div>' +
       (x.note ? '<div class="sub">' + esc(x.note).slice(0, 40) + '</div>' : '') + phaseTag(x.phaseId) + '</div><span class="rt">›</span></div>';
   }).join('')) : card('', emptyBox('📁', '还没有资料，拍一张病历试试', '<button class="btn mini" data-act="fileNew">＋ 上传/拍照</button>'));
   return html;
@@ -2992,7 +3083,7 @@ Actions.fileNew = () => {
     title: '上传资料',
     fields: [
       { key: 'name', label: '资料名称', type: 'text', required: true, placeholder: '如：2026-08-15门诊病历' },
-      { key: 'kind', label: '分类', type: 'select', options: FILE_KINDS, value: '病历' },
+      { key: 'kind', label: '分类', type: 'select', options: tagOptions('fileKinds', null), value: tagNames('fileKinds')[0] || '其他', hint: '分类可自定义：「我的 → 标签管理 → 资料库分类」' },
       { key: 'date', label: '日期', type: 'date', value: todayStr() },
       { key: 'phaseId', label: '所属治疗阶段', type: 'select', options: phaseOptions(), value: (activePhase() || {}).id || '' },
       { key: 'images', label: '照片/文件（支持多张，PDF亦可）', type: 'images', value: [] },
@@ -3053,7 +3144,7 @@ Actions.fileEdit = el => {
       title: '编辑资料',
       fields: [
         { key: 'name', label: '资料名称', type: 'text', value: x.name, required: true },
-        { key: 'kind', label: '分类', type: 'select', options: FILE_KINDS, value: x.kind },
+        { key: 'kind', label: '分类', type: 'select', options: tagOptions('fileKinds', x.kind), value: x.kind },
         { key: 'date', label: '日期', type: 'date', value: x.date },
         { key: 'phaseId', label: '所属治疗阶段', type: 'select', options: phaseOptions(), value: x.phaseId || '' },
         { key: 'images', label: '照片/文件', type: 'images', value: x.images || [] },
@@ -3077,7 +3168,6 @@ Actions.fileDel = el => {
 /* ============ 备忘录（分组 + 周期循环提醒 + 关联记录） ============ */
 Routes.memos = { title: '备忘录', tab: 'records', back: true, render: renderMemos };
 const MG = { f: '' };
-const MEMO_GROUP_SUGGEST = ['医疗', '费用报销', '生活照护', '证件资料'];
 
 /* 周期日期推算：unit = day/week/month，n 为数量（月按日历月推算，自动处理大小月） */
 function addPeriod(dateStr, n, unit) {
@@ -3144,7 +3234,7 @@ function openMemoForm(x) {
     title: isEdit ? '编辑备忘' : '新建备忘',
     fields: [
       { key: 'title', label: '标题', type: 'text', value: x.title, required: true, placeholder: '如：提交报销材料 / 2周后复查血象' },
-      { key: 'group', label: '分组', type: 'text', value: x.group || '', placeholder: '医疗 / 费用报销 / 生活照护 / 证件资料，可自定义', hint: '相同分组的备忘归在一起，列表顶部可筛选' },
+      { key: 'group', label: '分组', type: 'text', value: x.group || '', placeholder: tagNames('memoGroups').join(' / ') + '，也可自定义', hint: '相同分组的备忘归在一起，列表顶部可筛选；常用分组清单在「我的 → 标签管理 → 备忘分组」维护' },
       { key: 'content', label: '内容', type: 'textarea', value: x.content || '', rows: 5, placeholder: '1. ...\n2. ...' },
       { key: 'date', label: '日期（循环事项=起始日）', type: 'date', value: x.date || todayStr() },
       { type: 'head', label: '周期循环提醒（选填）' },
@@ -3189,8 +3279,7 @@ Actions.medMemo = el => {
   setTimeout(() => openMemoForm({
     title: '药品备忘：' + m.name,
     content: '药品：' + m.name + (m.dose ? ' ' + m.dose : '') + '\n服药时间：' + ((m.times || []).join(' / ') || '按需') + (m.purpose ? '\n用途：' + m.purpose : '') + (m.note ? '\n注意：' + m.note : '') + '\n\n要记的事：',
-    date: todayStr(), group: '医疗', ref: { kind: 'med', id: m.id, name: m.name }
-  }), 220);
+    date: todayStr(), group: '医疗', ref: { kind: 'med', id: m.id, name: m.name }  }), 220);
 };
 Actions.tlMemo = el => {
   const x = byId(S.timeline, el.dataset.id);
@@ -3640,6 +3729,10 @@ function renderSettings() {
     '<div class="setrow" data-act="profileEdit"><span class="ic">👤</span><div class="bd"><div class="tt">' + (p.name ? esc(p.name) : '完善患者档案') + '</div>' +
     '<div class="sub">' + esc([p.gender, p.diagnosis ? p.diagnosis.slice(0, 20) + (p.diagnosis.length > 20 ? '…' : '') : '', p.molecular ? p.molecular.slice(0, 14) + '…' : ''].filter(Boolean).join(' · ') || '诊断、分子分型、过敏史、手术日期') + '</div></div><span class="ar">›</span></div>' +
     '<div class="setrow" data-act="goto" data-view="memory"><span class="ic">🧠</span><div class="bd"><div class="tt">记忆守护</div><div class="sub">应急身份卡、重要物品登记</div></div><span class="ar">›</span></div>');
+  html += '<div class="sec-title">标签管理</div>';
+  html += card('',
+    '<div class="setrow" data-act="goto" data-view="tags"><span class="ic">🏷</span><div class="bd"><div class="tt">标签管理</div><div class="sub">' +
+    TAG_KINDS.map(k => k.name + ' ' + tagList(k.key).length).join(' · ') + '</div></div><span class="ar">›</span></div>');
   html += '<div class="sec-title">数据管理（重要：请定期备份）</div>';
   html += card('',
     '<div class="setrow" data-act="expJson"><span class="ic">📤</span><div class="bd"><div class="tt">导出全部数据（JSON·含照片）</div><div class="sub">完整备份，可导入到任何一台设备恢复</div></div><span class="ar">›</span></div>' +
@@ -3798,6 +3891,153 @@ Actions.showDisclaimer = () => {
     '<p><b>隐私</b>：本工具为纯本地应用，患者档案、病历照片、检查数据等全部信息仅存储在您本设备的浏览器数据库中，开发者与任何第三方均无法获取。请勿在公共设备上使用；设备丢失前请做好备份清除。</p>' +
     '<p><b>免责</b>：本工具由病友社群开发，标注"胶友互助 · 微光同行病友群工具"。工具内的参考范围、用药提示、知识文章均依据公开的药品说明书、指南与社群经验整理，<b>仅供参考，不构成医疗建议或诊断依据</b>。任何用药调整、治疗方案变化，请务必以主治医生的意见为准。出现急症（高热、癫痫持续、意识障碍等）请立即就医。</p>' +
     '<p><b>数据</b>：请定期使用"导出备份"功能。因浏览器数据清除、设备损坏导致的数据丢失，工具方无法恢复。</p></div>');
+};
+
+</script>
+<script>
+'use strict';
+/* ============ 标签管理（「我的」下）：集中维护各模块的分类标签 ============
+   背景：V1.7 把药品标签入口放在用药列表筛选条末尾，标签一多就把「🏷 标签管理」
+   挤出屏幕，用户找不到入口。故把标签管理统一收到「我的 → 标签管理」下，
+   按模块分子项（药品标签 / 花费分类 / 子费用类型 / 资料库分类 / 检查记录类型 / 备忘分组）。
+   两类引用方式的差异见 js/data.js 的 TAG_KINDS 注释。 */
+Routes.tags = { title: '标签管理', tab: 'settings', back: true, render: renderTags, after: afterTags };
+/* 输入框回车即添加：main 内容每次 render 都会重建，故用 after 钩子绑定。
+   子页顶栏标题补上模块名（渲染后覆写），让用户明确自己在改哪一类标签。 */
+function afterTags() {
+  const m = /^#\/tags\/(.+)$/.exec(location.hash);
+  const k = m && TAG_KIND(m[1]);
+  if (k) $('#topTitle').textContent = '标签管理 · ' + k.name;
+  const inp = $('#tagNewName');
+  if (!inp) return;
+  const key = inp.dataset.key;
+  inp.addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    Actions.tagAdd({ dataset: { key } });
+  });
+}
+
+const TAG_CHIP_CLS = ['blue', 'green', 'amber']; /* 不用 red：red 在本工具里是"危险/自费"语义 */
+function tagChipCls(id) { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return TAG_CHIP_CLS[h % TAG_CHIP_CLS.length]; }
+
+function renderTags(params) {
+  const key = params && params.id;
+  const k = key ? TAG_KIND(key) : null;
+  return k ? renderTagKind(k) : renderTagKindList();
+}
+
+/* ---------- 一级：各类标签一览 ---------- */
+function renderTagKindList() {
+  let html = card('🏷 标签管理',
+    '<p class="small muted" style="margin:0 0 4px">在这里统一维护各模块的分类标签：<b>新增、改名、调整顺序、删除</b>。' +
+    '改过的名字会同步到已用它的记录；删标签前会提示还有多少条记录在用。</p>');
+  html += card('', TAG_KINDS.map(k => {
+    const n = tagList(k.key).length;
+    const users = k.users();
+    const used = users.filter(r => (r[k.field] || '').trim() || k.mode === 'id' && r[k.field]).length;
+    return '<div class="setrow" data-act="goto" data-view="tags/' + k.key + '"><span class="ic">' + k.icon + '</span>' +
+      '<div class="bd"><div class="tt">' + esc(k.name) + '</div><div class="sub">' + n + ' 个标签 · ' + used + ' 条记录已归类</div></div><span class="ar">›</span></div>';
+  }).join(''));
+  html += '<p class="tiny muted" style="margin:10px 4px 0">提示：治疗阶段、住院费用分项、资料关键资料类型属于固定选项，不在自定义标签范围内。</p>';
+  return html;
+}
+
+/* ---------- 二级：某个模块的标签维护 ---------- */
+function renderTagKind(k) {
+  const list = tagList(k.key);
+  const users = k.users();
+  let html = card(k.icon + ' ' + esc(k.name),
+    '<p class="small muted" style="margin:0 0 10px">' + esc(k.purpose) + '</p>' +
+    '<div class="rowgap" style="align-items:center"><input id="tagNewName" data-key="' + k.key + '" placeholder="' + esc(k.placeholder) + '" style="flex:1;min-width:150px">' +
+    '<button class="btn mini" type="button" data-act="tagAdd" data-key="' + k.key + '">＋ 添加</button></div>');
+
+  html += list.length ? card('', list.map((t, i) => {
+    const n = tagUsageCount(k.key, t);
+    return '<div class="item"><span class="ic">' + (i + 1) + '</span>' +
+      '<div class="bd"><div class="tt"><span class="chip ' + tagChipCls(t.id) + '">' + esc(t.name) + '</span></div>' +
+      '<div class="sub">' + (n ? n + ' 条记录在用' : '暂未被使用') + '</div></div>' +
+      '<span class="rt"><span class="rowgap">' +
+      (i > 0 ? '<button class="chip" type="button" data-act="tagMove" data-key="' + k.key + '" data-id="' + t.id + '" data-d="-1">↑</button>' : '') +
+      (i < list.length - 1 ? '<button class="chip" type="button" data-act="tagMove" data-key="' + k.key + '" data-id="' + t.id + '" data-d="1">↓</button>' : '') +
+      '<button class="chip" type="button" data-act="tagRen" data-key="' + k.key + '" data-id="' + t.id + '">改名</button>' +
+      '<button class="chip red" type="button" data-act="tagDel" data-key="' + k.key + '" data-id="' + t.id + '">删除</button>' +
+      '</span></span></div>';
+  }).join('')) : card('', emptyBox('🏷', '这类标签已全部清空，可点上方「＋ 添加」新建'));
+
+  /* 使用概况：哪些记录还没归类，帮用户判断该不该建标签 */
+  const empty = users.filter(r => {
+    const v = r[k.field];
+    return k.mode === 'id' ? !v : !(v || '').trim();
+  }).length;
+  html += card('📊 使用概况',
+    '<div class="small" style="line-height:2">共 <b>' + users.length + '</b> 条记录，其中 <b>' + (users.length - empty) + '</b> 条已归类' +
+    (empty ? '，<b>' + empty + '</b> 条未归类' : '') + '</div>' +
+    '<p class="tiny muted" style="margin:8px 0 0">' +
+    (k.mode === 'id'
+      ? '删除标签后，用它的记录会变为「未分类」（数据不丢，可再指派）。'
+      : '这类标签直接存在记录的字段里：改名会同步改掉已用它的记录；仍有记录在用时会提示，建议先改记录的分类再删。') + '</p>');
+  return html;
+}
+
+function tagKeyOf(el) { return TAG_KIND(el.dataset.key) ? el.dataset.key : null; }
+
+Actions.tagAdd = el => {
+  const key = tagKeyOf(el);
+  if (!key) return;
+  const inp = $('#tagNewName');
+  const name = ((inp && inp.value) || '').trim();
+  if (!name) { toast('请输入标签名', 'warn'); return; }
+  if (tagList(key).some(t => t.name === name)) { toast('已有同名标签', 'warn'); return; }
+  const k = TAG_KIND(key);
+  S[key].push({ id: k.mode === 'id' ? uid() : key + '-' + Date.now().toString(36), name });
+  save(); render(); toast('已添加「' + name + '」');
+};
+Actions.tagRen = el => {
+  const key = tagKeyOf(el); if (!key) return;
+  const t = tagList(key).find(x => x.id === el.dataset.id);
+  if (!t) return;
+  const n = tagUsageCount(key, t);
+  openForm({
+    title: '标签改名',
+    fields: [{ key: 'name', label: '标签名称', type: 'text', value: t.name, required: true,
+      hint: n ? '改名后，正在使用它的 ' + n + ' 条记录会一起改成新名字' : '' }],
+    onSubmit: d => {
+      const name = (d.name || '').trim();
+      if (!name) { toast('标签名不能为空', 'warn'); return false; }
+      if (tagList(key).some(x => x.name === name && x.id !== t.id)) { toast('已有同名标签', 'warn'); return false; }
+      const c = renameTag(key, t, name);
+      toast(c ? '已改名，并同步更新 ' + c + ' 条记录' : '已改名');
+    }
+  });
+};
+Actions.tagDel = el => {
+  const key = tagKeyOf(el); if (!key) return;
+  const t = tagList(key).find(x => x.id === el.dataset.id);
+  if (!t) return;
+  const n = tagUsageCount(key, t);
+  const k = TAG_KIND(key);
+  let msg = '删除标签「' + esc(t.name) + '」？';
+  if (n) {
+    msg += k.mode === 'id'
+      ? '<br><span class="tiny muted">正在使用它的 ' + n + ' 条记录会变为「未分类」，数据不会丢。</span>'
+      : '<br><span class="tiny muted">⚠️ 还有 ' + n + ' 条记录在用这个分类；删除后这些记录的分类会留成空值，建议先把它们改成别的分类。</span>';
+  }
+  confirmSheet(msg, () => {
+    if (k.mode === 'id') k.users().forEach(r => { if (r[k.field] === t.id) r[k.field] = ''; });
+    delById(S[key], t.id);
+    if (key === 'medTags' && medTagSel === t.id) medTagSel = '';
+    save(); render(); toast('已删除标签');
+  });
+};
+Actions.tagMove = el => {
+  const key = tagKeyOf(el); if (!key) return;
+  const list = S[key];
+  const i = list.findIndex(x => x.id === el.dataset.id);
+  const j = i + (+el.dataset.d || 0);
+  if (i < 0 || j < 0 || j >= list.length) return;
+  const tmp = list[i]; list[i] = list[j]; list[j] = tmp; /* 顺序即表单下拉/筛选条的展示顺序 */
+  save(); render();
 };
 
 </script>

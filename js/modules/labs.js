@@ -152,7 +152,7 @@ function openLabForm(items, bp, images, source, editId, rec) {
   fields.push({ type: 'collapse', label: '基本信息', open: true });
   fields.push({ key: 'date', label: '日期', type: 'date', value: rec ? rec.date : todayStr(), required: true });
   fields.push({ key: 'time', label: '时间', type: 'time', value: rec ? rec.time : nowTime() });
-  fields.push({ key: 'type', label: '记录类型', type: 'select', options: ['血常规', '肝肾功能', '体征', '其他'], value: rec ? rec.type : guessLabType(items) });
+  fields.push({ key: 'type', label: '记录类型', type: 'select', options: tagOptions('labTypes', rec && rec.type), value: rec ? rec.type : guessLabType(items), hint: '类型可自定义：「我的 → 标签管理 → 检查记录类型」' });
   fields.push({ key: 'phaseId', label: '所属治疗阶段', type: 'select', options: phaseOptions(), value: rec ? rec.phaseId : (activePhase() || {}).id || '' });
   LAB_GROUPS.forEach((g, gi) => {
     fields.push({ type: 'collapse', label: g.name + (groupHasValue(g) ? '（已填 ' + g.keys.filter(k => items[k] != null && items[k] !== '').length + ' 项）' : ''), open: gi === 0 || groupHasValue(g) });
