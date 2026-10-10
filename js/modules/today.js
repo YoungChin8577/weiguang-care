@@ -35,7 +35,9 @@ function renderToday() {
   S.dates.forEach(d => { const n = nextOccurDate(d); if (n) cdItems.push({ next: n, label: esc(d.title), view: 'dates' }); });
   S.memos.forEach(m => { const n = memoNextDate(m); if (n) cdItems.push({ next: n, label: '📝 ' + esc(m.title) + '（第' + memoRoundNo(m) + '轮）', view: 'memos' }); });
   medStockAlerts().forEach(a => cdItems.push({ stock: true, urgent: a.urgent, label: esc(a.text), view: 'meds' }));
-  cdItems.sort((a, b) => (b.stock ? 1 : 0) - (a.stock ? 1 : 0) || a.next.localeCompare(b.next));
+  /* 余量预警项没有 next（是 stock 项），比较时须兜底 —— 否则两条以上预警会抛
+     "Cannot read properties of undefined (reading 'localeCompare')" */
+  cdItems.sort((a, b) => (b.stock ? 1 : 0) - (a.stock ? 1 : 0) || (a.next || '').localeCompare(b.next || ''));
   const dts = cdItems.slice(0, 6);
   if (dts.length) {
     html += card('⏰ 提醒中心 <span class="tiny muted">倒数 · 药品余量</span>', '<div class="chips-scroll">' + dts.map(d => {
@@ -80,7 +82,7 @@ function renderToday() {
         '<span class="ic">💊</span><div class="bd"><div class="tt">' + esc(x.m.name) + ' <span class="tiny muted">' + esc(x.m.dose || '') + '</span></div>' +
         '<div class="sub">' + x.time + (x.m.purpose ? ' · ' + esc(x.m.purpose) : '') + '</div></div>' +
         '<button class="chip ' + (done ? 'green' : '') + '" data-act="medQuickTake" data-id="' + x.m.id + '" data-time="' + x.time + '">' + (done ? '✓ 已服' : '服用') + '</button></div>';
-    }).join('') : emptyBox('💊', S.meds.some(m => m.active !== false) ? '今天没有需要服用的药物（休药期或已暂停）' : '还没有添加药品，可在「记录」页的「用药管理」中添加', '<button class="btn mini ghost" data-act="goto" data-view="meds">去添加</button>'),
+    }).join('') : emptyBox('💊', S.meds.some(m => !medPaused(m)) ? '今天没有需要服用的药物（休药期或已暂停）' : '还没有添加药品，可在「记录」页的「药品管理」中添加', '<button class="btn mini ghost" data-act="goto" data-view="meds">去添加</button>'),
     '<span class="card-a link" data-act="goto" data-view="meds">全部 ›</span>');
 
   /* 今日日程 */
@@ -98,7 +100,7 @@ function renderToday() {
   /* 倒数日 */
   /* 快速记录 */
   html += '<div class="sec-title">快速记录</div><div class="qgrid">' +
-    [['🩸', '化验血象', 'qaLab'], ['🌡️', '体温血压', 'qaVitals'], ['⚡', '记症状', 'qaSymptom'], ['💊', '吃药打卡', 'gotoMeds'],
+    [['🩸', '化验血象', 'qaLab'], ['🌡️', '体温血压', 'qaVitals'], ['⚡', '记症状', 'qaSymptom'], ['💊', '药品管理', 'gotoMeds'],
     ['💰', '记花费', 'qaCost'], ['🏥', '门诊/住院', 'qaVisit'], ['📝', '备忘', 'qaMemo'], ['📸', '拍照存档', 'qaFile']]
       .map(q => '<div class="q" data-act="' + q[2] + '"><i>' + q[0] + '</i>' + q[1] + '</div>').join('') + '</div>';
 

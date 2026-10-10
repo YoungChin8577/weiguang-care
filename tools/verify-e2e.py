@@ -354,11 +354,21 @@ def main():
         check("品牌名已统一为「胶友护理台」", "胶友护理台" in stext and "胶质瘤患者护理台" not in stext)
         page.screenshot(path=str(OUT / "5-关于页版本.png"))
 
-        # ---- 9. 药品「暂停使用」（V1.9）：不进打卡 / 不扣余量 / 不催备药 / 不计依从率 ----
+        # ---- 9. 药品管理（V1.10）：改名 / 新增入口 / 「停用」与「暂停使用」合并 ----
         # 用受控测试药品，不依赖备份里的真实药品；结束时删除，保持数据干净
-        print("\n[9] 药品「暂停使用」")
+        print("\n[9] 药品管理：「停用」与「暂停使用」合并")
+        page.evaluate("() => { location.hash='#/today'; }")
+        page.wait_for_timeout(1000)
+        check("首页九宫格入口为「药品管理」",
+              page.locator('.qgrid [data-act="gotoMeds"]').count() == 1
+              and "药品管理" in page.locator('.qgrid [data-act="gotoMeds"]').inner_text())
         page.evaluate("() => { location.hash='#/meds'; }")
-        page.wait_for_timeout(900)
+        page.wait_for_timeout(1000)
+        check("顶栏标题为「药品管理」", "药品管理" in page.inner_text("#topTitle"), page.inner_text("#topTitle"))
+        check("药品管理页不再显示今日打卡", "今日打卡" not in page.inner_text("main"))
+        n_new = page.locator('[data-act="medNew"]').count()
+        check("药品管理页有新增药品入口", n_new >= 1, "找到 %d 个" % n_new)
+
         page.click('[data-act="medNew"]')
         page.wait_for_timeout(700)
         page.click('[data-act="medCustom"]')
@@ -376,7 +386,6 @@ def main():
             return page.evaluate("""() => {
               const m = S.meds.find(x => x.name === '暂停测试药') || {};
               return {
-                mode: (m.cycle || {}).mode || '',
                 active: m.active,
                 qty: m.stock ? m.stock.qty : null,
                 inPlan: todayMedPlan().some(x => x.m.name === '暂停测试药'),
@@ -385,39 +394,38 @@ def main():
             }""")
 
         before = probe()
-        check("暂停前：进入今日打卡", before["inPlan"] is True, str(before))
-        check("暂停前：触发余量备药预警", before["stocked"] is True, str(before))
+        check("新增后：进入今日打卡", before["inPlan"] is True, str(before))
+        check("新增后：触发余量备药预警", before["stocked"] is True, str(before))
 
-        # 编辑 → 切成「暂停使用」
+        # (a) 走详情页「停用」按钮：应自动等同「暂停使用」，并移入「已停用」列表
+        page.locator('#main [data-act="medDetail"]').filter(has_text="暂停测试药").first.click()
+        page.wait_for_timeout(900)
+        page.click('[data-act="medToggle"]')
+        page.wait_for_timeout(1200)
+        after = probe()
+        page.screenshot(path=str(OUT / "6-停用后药品管理页.png"), full_page=True)
+        check("点「停用」后 active=false", after["active"] is False, str(after))
+        check("点「停用」后移入「已停用 / 暂停使用」列表", "已停用" in page.inner_text("main"))
+        check("点「停用」后不再进打卡", after["inPlan"] is False, str(after))
+        check("点「停用」后不再催备药（不计消耗）", after["stocked"] is False, str(after))
+        check("点「停用」后余量不变", after["qty"] == before["qty"], "%s -> %s" % (before["qty"], after["qty"]))
+
+        # (b) 已停用药品再编辑：模式须回显为「暂停使用」，原样保存后仍保持停用
         page.locator('#main [data-act="medDetail"]').filter(has_text="暂停测试药").first.click()
         page.wait_for_timeout(900)
         page.click('[data-act="medEdit"]')
         page.wait_for_timeout(900)
-        page.select_option('#fform [name="mode"]', 'pause')
-        page.wait_for_timeout(500)
-        check("选择暂停后出现说明提示", page.locator('#medPauseTip').count() == 1)
+        _mv = page.eval_on_selector('#fform [name="mode"]', "el => el.value")
+        check("已停用药品在「用法 / 周期模式」中回显为「暂停使用」", _mv == 'pause', _mv)
+        check("暂停态显示说明提示", page.locator('#medPauseTip').count() == 1)
         check("暂停时隐藏与暂停无关的周期字段",
               page.locator('#fform [name="cycStart"]').count() == 1
               and not page.locator('#fform [name="cycStart"]').is_visible())
         page.click('#fform button[type="submit"]')
-        page.wait_for_timeout(1100)
+        page.wait_for_timeout(1200)
+        check("不改模式直接保存仍保持停用", probe()["active"] is False, str(probe()))
 
-        after = probe()
-        page.screenshot(path=str(OUT / "6-暂停后用药页.png"), full_page=True)
-        check("暂停后可保存且未报错", page.locator("#modal-root.on").count() == 0, "表单未关闭=校验拦截")
-        check("cycle.mode 变为 pause", after["mode"] == "pause", str(after))
-        check("暂停后药品仍留在「在用药品」（未停用）", after["active"] is not False, str(after))
-        check("暂停后不进入今日打卡", after["inPlan"] is False, str(after))
-        check("暂停后不再催备药（不计消耗）", after["stocked"] is False, str(after))
-        check("暂停后余量不变", after["qty"] == before["qty"], "%s -> %s" % (before["qty"], after["qty"]))
-        check("用药列表标出「暂停使用」", "暂停使用" in page.inner_text("main"))
-        page.evaluate("() => { location.hash='#/today'; }")
-        page.wait_for_timeout(1000)
-        check("今日用药不含暂停药品", "暂停测试药" not in page.inner_text("main"))
-
-        # 恢复：改回原模式，打卡与预警应回来
-        page.evaluate("() => { location.hash='#/meds'; }")
-        page.wait_for_timeout(900)
+        # (c) 恢复：把模式改回原模式 → 回到在用列表并重新进入打卡
         page.locator('#main [data-act="medDetail"]').filter(has_text="暂停测试药").first.click()
         page.wait_for_timeout(900)
         page.click('[data-act="medEdit"]')
@@ -425,9 +433,13 @@ def main():
         page.select_option('#fform [name="mode"]', 'fixed')
         page.wait_for_timeout(400)
         page.click('#fform button[type="submit"]')
-        page.wait_for_timeout(1100)
+        page.wait_for_timeout(1200)
         restored = probe()
-        check("恢复原模式后重新进入今日打卡", restored["inPlan"] is True, str(restored))
+        check("把模式改回后自动恢复使用（回到在用、重新进入打卡）",
+              restored["active"] is not False and restored["inPlan"] is True, str(restored))
+        page.evaluate("() => { location.hash='#/today'; }")
+        page.wait_for_timeout(1000)
+        check("恢复后今日用药重新出现该药", "暂停测试药" in page.inner_text("main"))
 
         # 清理测试数据
         page.evaluate("() => { location.hash='#/meds'; }")

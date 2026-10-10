@@ -6,7 +6,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 /* ---------- 版本与品牌（唯一版本源，发版时只改这里） ---------- */
-const APP_VERSION = 'V1.9';
+const APP_VERSION = 'V1.10';
 const APP_NAME = '微光同行 · 胶友护理台';
 const APP_BRAND = '胶友互助 · 微光同行病友群工具';
 

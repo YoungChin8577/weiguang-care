@@ -42,7 +42,7 @@ function renderRecords() {
       ['symptoms', '⚡', '症状记录', S.symptoms.length ? S.symptoms.length + ' 条 · 含处理与恢复追踪' : '癫痫 / 偏瘫 / 头痛等 14 类症状']
     ] },
     { n: '用药', rows: [
-      ['meds', '💊', '用药管理', S.meds.length ? S.meds.length + ' 种药 · 余量预警与服药打卡' : '化疗药周期模式、吃法、余量提醒']
+      ['meds', '💊', '药品管理', S.meds.length ? S.meds.length + ' 种药 · 周期模式、余量与预警' : '化疗药周期模式、吃法、余量提醒']
     ] },
     { n: '花费与资料', rows: [
       ['costs', '💰', '花费台账', S.costs.length ? S.costs.length + ' 笔 · 合计 ¥' + costTotal.toLocaleString() : '按分类记账，可按阶段汇总'],
