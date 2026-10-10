@@ -80,7 +80,7 @@ function renderToday() {
         '<span class="ic">💊</span><div class="bd"><div class="tt">' + esc(x.m.name) + ' <span class="tiny muted">' + esc(x.m.dose || '') + '</span></div>' +
         '<div class="sub">' + x.time + (x.m.purpose ? ' · ' + esc(x.m.purpose) : '') + '</div></div>' +
         '<button class="chip ' + (done ? 'green' : '') + '" data-act="medQuickTake" data-id="' + x.m.id + '" data-time="' + x.time + '">' + (done ? '✓ 已服' : '服用') + '</button></div>';
-    }).join('') : emptyBox('💊', '还没有添加药品，可在「记录」页的「用药管理」中添加', '<button class="btn mini ghost" data-act="goto" data-view="meds">去添加</button>'),
+    }).join('') : emptyBox('💊', S.meds.some(m => m.active !== false) ? '今天没有需要服用的药物（休药期或已暂停）' : '还没有添加药品，可在「记录」页的「用药管理」中添加', '<button class="btn mini ghost" data-act="goto" data-view="meds">去添加</button>'),
     '<span class="card-a link" data-act="goto" data-view="meds">全部 ›</span>');
 
   /* 今日日程 */

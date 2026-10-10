@@ -319,7 +319,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 /* ---------- 版本与品牌（唯一版本源，发版时只改这里） ---------- */
-const APP_VERSION = 'V1.8';
+const APP_VERSION = 'V1.9';
 const APP_NAME = '微光同行 · 胶友护理台';
 const APP_BRAND = '胶友互助 · 微光同行病友群工具';
 
@@ -1584,7 +1584,7 @@ function renderToday() {
         '<span class="ic">💊</span><div class="bd"><div class="tt">' + esc(x.m.name) + ' <span class="tiny muted">' + esc(x.m.dose || '') + '</span></div>' +
         '<div class="sub">' + x.time + (x.m.purpose ? ' · ' + esc(x.m.purpose) : '') + '</div></div>' +
         '<button class="chip ' + (done ? 'green' : '') + '" data-act="medQuickTake" data-id="' + x.m.id + '" data-time="' + x.time + '">' + (done ? '✓ 已服' : '服用') + '</button></div>';
-    }).join('') : emptyBox('💊', '还没有添加药品，可在「记录」页的「用药管理」中添加', '<button class="btn mini ghost" data-act="goto" data-view="meds">去添加</button>'),
+    }).join('') : emptyBox('💊', S.meds.some(m => m.active !== false) ? '今天没有需要服用的药物（休药期或已暂停）' : '还没有添加药品，可在「记录」页的「用药管理」中添加', '<button class="btn mini ghost" data-act="goto" data-view="meds">去添加</button>'),
     '<span class="card-a link" data-act="goto" data-view="meds">全部 ›</span>');
 
   /* 今日日程 */
@@ -2078,9 +2078,15 @@ function medTagChip(m) {
   return t ? '<span class="chip ' + tagChipCls(t.id) + '">' + esc(t.name) + '</span>' : '';
 }
 
+/* 暂停使用：药品仍留在「在用药品」清单里，但视作「无周期信息」——
+   不进每日打卡、不扣减余量、不计入依从率、不推算余量预警。
+   恢复时把「用法 / 周期模式」改回原模式即可（原起始日期会保留）。 */
+function medPaused(m) { return !!(m && m.cycle && m.cycle.mode === 'pause'); }
 function medCycleInfo(m, date) {
   const c = m.cycle;
-  if (!c || !c.start) return null;
+  if (!c) return null;
+  if (c.mode === 'pause') return null; /* 暂停使用：一律不参与周期与消耗计数 */
+  if (!c.start) return null;
   const el = daysBetween(c.start, date) + 1;
   if (el < 1) return null;
   if (c.mode === 'daily') {
@@ -2096,7 +2102,7 @@ function todayMedPlan() {
   const t = todayStr();
   const out = [];
   for (const m of S.meds) {
-    if (m.active === false) continue;
+    if (m.active === false || medPaused(m)) continue; /* 暂停使用：不进今日打卡 */
     const ci = medCycleInfo(m, t);
     if (ci && !ci.on) continue;
     for (const time of (m.times || [])) {
@@ -2108,6 +2114,7 @@ function todayMedPlan() {
   return out;
 }
 function medCycleText(m) {
+  if (medPaused(m)) return '⏸ 暂停使用中';
   const ci = medCycleInfo(m, todayStr());
   if (!ci) return '';
   const nm = { '5-23': '5+23标准周期', '7-7': '7+7模式', daily: '每日小剂量', custom: '自定义周期' }[ci.mode] || '周期';
@@ -2123,7 +2130,7 @@ function medStockAlerts() {
   const out = [];
   const t = todayStr();
   for (const m of S.meds) {
-    if (m.active === false || !m.stock) continue;
+    if (m.active === false || !m.stock || medPaused(m)) continue; /* 暂停使用：不计消耗，也不催备药 */
     const st = m.stock, unit = m.doseUnit || '片';
     if (st.mode === 'auto') {
       const perDay = (m.freq || Math.min(3, (m.times || []).length) || 1) * (m.perDose || 1);
@@ -2179,7 +2186,7 @@ function renderMeds() {
   for (let i = 1; i <= 7; i++) {
     const d = addDays(t, -i);
     for (const m of S.meds) {
-      if (m.active === false) continue;
+      if (m.active === false || medPaused(m)) continue; /* 暂停使用：不计入依从率 */
       const ci = medCycleInfo(m, d);
       if (ci && !ci.on) continue;
       for (const time of (m.times || [])) {
@@ -2209,16 +2216,18 @@ function renderMeds() {
     '</div>';
   html += card('', act.length ? act.map(m => {
     const ci = medCycleInfo(m, t);
+    const paused = medPaused(m);
     let stockTxt = '';
-    if (m.stock && m.stock.mode === 'auto') {
+    if (paused) stockTxt = '<span class="chip">⏸ 暂停中</span>';
+    else if (m.stock && m.stock.mode === 'auto') {
       const perDay = (m.freq || Math.min(3, (m.times || []).length) || 1) * (m.perDose || 1);
       if (perDay > 0) { const dd = Math.floor((+m.stock.qty || 0) / perDay); const th = Math.max(1, +m.stock.days || 5); stockTxt = '<span class="chip ' + (dd <= th ? 'red' : 'blue') + '">余量约' + dd + '天</span>'; }
     } else if (m.stock && m.stock.mode === 'days') stockTxt = '<span class="chip blue">每' + m.stock.days + '天核对余量</span>';
     else if (m.stock) stockTxt = '<span class="chip">余量 ' + (+m.stock.qty || 0) + (m.doseUnit || '') + '</span>';
     return '<div class="item" data-act="medDetail" data-id="' + m.id + '">' +
-      '<span class="ic">' + (ci ? '🧪' : '💊') + '</span><div class="bd"><div class="tt">' + esc(m.name) + ' <span class="tiny muted">' + esc(m.dose || '') + '</span> ' + medTagChip(m) + stockTxt + (m.selfpay ? '<span class="chip red">自费</span>' : '') + '</div>' +
+      '<span class="ic">' + (paused ? '⏸' : ci ? '🧪' : '💊') + '</span><div class="bd"><div class="tt">' + esc(m.name) + ' <span class="tiny muted">' + esc(m.dose || '') + '</span> ' + medTagChip(m) + stockTxt + (m.selfpay ? '<span class="chip red">自费</span>' : '') + '</div>' +
       '<div class="sub">' + ((m.times && m.times.length) ? m.times.join(' / ') : '按需服用') + (m.spec ? ' · ' + esc(m.spec) : '') + (m.purpose ? ' · ' + esc(m.purpose) : '') + '</div>' +
-      (ci ? '<div class="sub"><span class="chip blue">' + medCycleText(m) + '</span></div>' : '') + '</div><span class="rt">›</span></div>';
+      (paused ? '<div class="sub"><span class="chip">⏸ 暂停使用（不消耗余量）</span></div>' : ci ? '<div class="sub"><span class="chip blue">' + medCycleText(m) + '</span></div>' : '') + '</div><span class="rt">›</span></div>';
   }).join('') : emptyBox('💊', medTagSel ? '这个标签下还没有药品，换个标签看看，或编辑药品指派标签' : '点击右上角"＋ 添加"建立药品清单，常用药品有模板')) ;
   if (inact.length) html += '<div class="sec-title">已停用</div>' + card('', inact.map(m =>
     '<div class="item" data-act="medDetail" data-id="' + m.id + '"><span class="ic">🚫</span><div class="bd"><div class="tt" style="opacity:.6">' + esc(m.name) + '</div><div class="sub">' + medTagChip(m) + ' ' + esc(m.purpose || '') + '</div></div><span class="rt">›</span></div>').join(''));
@@ -2234,11 +2243,12 @@ Actions.medDetail = el => {
     '<tr><th>标签</th><td>' + (medTagChip(m) || '<span class="tiny muted">未分类（可在"编辑"中指派）</span>') + '</td></tr>' +
     '<tr><th>服药时间</th><td>' + ((m.times || []).join(' / ') || '按需') + '</td></tr>' +
     (m.selfpay ? '<tr><th>费用</th><td><span class="chip red">自费</span></td></tr>' : '') +
-    (m.stock ? '<tr><th>余量</th><td><b>' + (+m.stock.qty || 0) + ' ' + (m.doseUnit || '片') + '</b>' + (m.stock.mode === 'auto' ? ' · 按用量推算（剩≤' + Math.max(1, +m.stock.days || 5) + '天预警）' : m.stock.mode === 'days' ? ' · 每' + m.stock.days + '天核对' : '') + '</td></tr>' : '') +
+    (m.stock ? '<tr><th>余量</th><td><b>' + (+m.stock.qty || 0) + ' ' + (m.doseUnit || '片') + '</b>' + (medPaused(m) ? ' · ⏸ 暂停使用，暂不按用量推算' : m.stock.mode === 'auto' ? ' · 按用量推算（剩≤' + Math.max(1, +m.stock.days || 5) + '天预警）' : m.stock.mode === 'days' ? ' · 每' + m.stock.days + '天核对' : '') + '</td></tr>' : '') +
     '<tr><th>用途</th><td>' + esc(m.purpose || '—') + '</td></tr>' +
-    (ci ? '<tr><th>周期</th><td>' + ({ '5-23': '服5天停23天（5+23）', '7-7': '服7天停7天（7+7）', daily: '每日连续服用（小剂量）', custom: '服' + (m.cycle.on || '?') + '天停' + (m.cycle.off || 0) + '天' }[m.cycle.mode || 'custom'] || '') + ' · 起始' + m.cycle.start + '<br>' + medCycleText(m) + '</td></tr>' : '') +
+    (medPaused(m) ? '<tr><th>周期</th><td>⏸ 暂停使用中' + (m.cycle.pausedAt ? '（自 ' + esc(m.cycle.pausedAt) + '）' : '') + '<br><span class="tiny muted">暂停期间不打卡、不扣减余量、不计入依从率</span></td></tr>'
+      : ci ? '<tr><th>周期</th><td>' + ({ '5-23': '服5天停23天（5+23）', '7-7': '服7天停7天（7+7）', daily: '每日连续服用（小剂量）', custom: '服' + (m.cycle.on || '?') + '天停' + (m.cycle.off || 0) + '天' }[m.cycle.mode || 'custom'] || '') + ' · 起始' + m.cycle.start + '<br>' + medCycleText(m) + '</td></tr>' : '') +
     (m.note ? '<tr><th>注意</th><td>' + esc(m.note) + '</td></tr>' : '') +
-    '<tr><th>状态</th><td>' + (m.active === false ? '已停用' : '使用中') + '</td></tr></table>' +
+    '<tr><th>状态</th><td>' + (m.active === false ? '已停用' : medPaused(m) ? '⏸ 暂停使用中' : '使用中') + '</td></tr></table>' +
     '<div class="rowgap" style="margin-top:12px"><button class="btn ghost mini" data-act="medStock" data-id="' + m.id + '">🧮 余量/预警</button><button class="btn" data-act="medMemo" data-id="' + m.id + '">📝 加备忘</button><button class="btn ghost" data-act="medEdit" data-id="' + m.id + '">编辑</button>' +
     '<button class="btn plain" data-act="medToggle" data-id="' + m.id + '">' + (m.active === false ? '恢复使用' : '停用') + '</button>' +
     '<button class="btn plain" data-act="medDel" data-id="' + m.id + '">删除</button></div></div>');
@@ -2283,7 +2293,8 @@ const MED_MODES = [
   { v: '5-23', t: '替莫唑胺标准：服5天停23天（5+23）' },
   { v: '7-7', t: '7+7模式：服7天停7天' },
   { v: 'custom', t: '自定义服/停天数' },
-  { v: 'none', t: '无固定日程（按需服用，不进每日打卡）' }
+  { v: 'none', t: '无固定日程（按需服用，不进每日打卡）' },
+  { v: 'pause', t: '⏸ 暂停使用（保留在清单，不消耗余量）' }
 ];
 function openMedForm(m, modeOverride, isEditArg) {
   /* 编辑态必须显式声明：模板预填对象也没有 id，仅凭 m 是否存在会误判为"编辑"导致保存被静默丢弃 */
@@ -2318,16 +2329,40 @@ function openMedForm(m, modeOverride, isEditArg) {
     ],
     onOpen: form => {
       const fs = form.querySelector('[name="freq"]'), ts = form.querySelector('[name="times"]');
+      const ms = form.querySelector('[name="mode"]');
+      const isPaused = () => !!ms && ms.value === 'pause';
       if (fs && ts) {
         const PRE = { 1: '08:00', 2: '08:00,20:00', 3: '08:00,13:00,20:00' };
         if (!ts.value) ts.value = PRE[fs.value] || '';
-        fs.addEventListener('change', () => { ts.value = PRE[fs.value] || ''; });
+        fs.addEventListener('change', () => { if (!isPaused()) ts.value = PRE[fs.value] || ''; });
       }
+      /* 选「暂停使用」时收起与之无关的字段（服药频次/时刻、周期设置），并给出说明，避免误填 */
+      const HIDE_KEYS = ['freq', 'times', 'cycStart', 'cycOn', 'cycOff', 'autoLab'];
+      const syncPause = () => {
+        const isP = isPaused();
+        HIDE_KEYS.forEach(k => {
+          const el = form.querySelector('[name="' + k + '"]');
+          if (!el) return;
+          const box = el.closest('.fld') || el.closest('.fldswitch');
+          if (box) box.style.display = isP ? 'none' : '';
+        });
+        form.querySelectorAll('.fhead').forEach(h => { if (h.textContent.indexOf('周期设置') > -1) h.style.display = isP ? 'none' : ''; });
+        let tip = form.querySelector('#medPauseTip');
+        if (isP && !tip) {
+          tip = document.createElement('div');
+          tip.id = 'medPauseTip';
+          tip.style.cssText = 'background:var(--primary-soft);border-radius:11px;padding:10px 12px;font-size:12.5px;color:#134e4a;line-height:1.6;margin:0 0 10px';
+          tip.innerHTML = '⏸ <b>暂停使用</b>：药品保留在「在用药品」清单，但<b>不再进入每日打卡、不扣减余量、不计入服药依从率</b>。恢复时把「用法 / 周期模式」改回原来的模式即可。';
+          const mbox = ms && (ms.closest('.fld') || ms.closest('.fldswitch'));
+          if (mbox) mbox.insertAdjacentElement('afterend', tip); else form.insertBefore(tip, form.firstChild);
+        } else if (!isP && tip) tip.remove();
+      };
+      if (ms) { ms.addEventListener('change', syncPause); syncPause(); }
     },
     onSubmit: data => {
       const mode = data.mode || 'fixed';
       const times = (data.times || '').split(/[,，、\s]+/).map(x => x.trim()).filter(x => /^\d{1,2}:\d{2}$/.test(x)).map(x => x.padStart(5, '0'));
-      if (mode !== 'none' && !times.length) { toast('请填写服药时刻，如 21:00（选"无固定日程"可留空）', 'warn'); return false; }
+      if (mode !== 'none' && mode !== 'pause' && !times.length) { toast('请填写服药时刻，如 21:00（选"无固定日程"或"暂停使用"可留空）', 'warn'); return false; }
       let cycle = null;
       if (mode === 'daily') {
         if (data.cycStart) cycle = { mode: 'daily', start: data.cycStart };
@@ -2340,6 +2375,9 @@ function openMedForm(m, modeOverride, isEditArg) {
       } else if (mode === 'custom') {
         if (!data.cycStart || !data.cycOn) { toast('自定义周期需填写起始日期和每周期服药天数', 'warn'); return false; }
         cycle = { mode: 'custom', on: +data.cycOn, off: +(data.cycOff || 0), start: data.cycStart };
+      } else if (mode === 'pause') {
+        /* 暂停使用：保留原起始日期，便于恢复原周期时起点不变；pausedAt 记录暂停日 */
+        cycle = { mode: 'pause', start: (cyc && cyc.start) || data.cycStart || todayStr(), pausedAt: todayStr() };
       }
       const freq = +data.freq || 1, perDose = +data.perDose || 1, doseUnit = data.doseUnit || '片';
       const stockQty = parseFloat(data.stockQty) || 0;

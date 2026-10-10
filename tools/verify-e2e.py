@@ -354,6 +354,95 @@ def main():
         check("品牌名已统一为「胶友护理台」", "胶友护理台" in stext and "胶质瘤患者护理台" not in stext)
         page.screenshot(path=str(OUT / "5-关于页版本.png"))
 
+        # ---- 9. 药品「暂停使用」（V1.9）：不进打卡 / 不扣余量 / 不催备药 / 不计依从率 ----
+        # 用受控测试药品，不依赖备份里的真实药品；结束时删除，保持数据干净
+        print("\n[9] 药品「暂停使用」")
+        page.evaluate("() => { location.hash='#/meds'; }")
+        page.wait_for_timeout(900)
+        page.click('[data-act="medNew"]')
+        page.wait_for_timeout(700)
+        page.click('[data-act="medCustom"]')
+        page.wait_for_timeout(900)
+        check("新增表单「用法 / 周期模式」含「暂停使用」选项",
+              any("暂停使用" in t for t in page.locator('#fform [name="mode"] option').all_text_contents()))
+        page.fill('#fform [name="name"]', '暂停测试药')
+        page.fill('#fform [name="stockQty"]', '2')
+        page.select_option('#fform [name="stockMode"]', 'auto')
+        page.click('#fform button[type="submit"]')
+        page.wait_for_timeout(1000)
+        check("可新增测试药品", "暂停测试药" in page.inner_text("main"))
+
+        def probe():
+            return page.evaluate("""() => {
+              const m = S.meds.find(x => x.name === '暂停测试药') || {};
+              return {
+                mode: (m.cycle || {}).mode || '',
+                active: m.active,
+                qty: m.stock ? m.stock.qty : null,
+                inPlan: todayMedPlan().some(x => x.m.name === '暂停测试药'),
+                stocked: medStockAlerts().some(a => a.text.indexOf('暂停测试药') > -1)
+              };
+            }""")
+
+        before = probe()
+        check("暂停前：进入今日打卡", before["inPlan"] is True, str(before))
+        check("暂停前：触发余量备药预警", before["stocked"] is True, str(before))
+
+        # 编辑 → 切成「暂停使用」
+        page.locator('#main [data-act="medDetail"]').filter(has_text="暂停测试药").first.click()
+        page.wait_for_timeout(900)
+        page.click('[data-act="medEdit"]')
+        page.wait_for_timeout(900)
+        page.select_option('#fform [name="mode"]', 'pause')
+        page.wait_for_timeout(500)
+        check("选择暂停后出现说明提示", page.locator('#medPauseTip').count() == 1)
+        check("暂停时隐藏与暂停无关的周期字段",
+              page.locator('#fform [name="cycStart"]').count() == 1
+              and not page.locator('#fform [name="cycStart"]').is_visible())
+        page.click('#fform button[type="submit"]')
+        page.wait_for_timeout(1100)
+
+        after = probe()
+        page.screenshot(path=str(OUT / "6-暂停后用药页.png"), full_page=True)
+        check("暂停后可保存且未报错", page.locator("#modal-root.on").count() == 0, "表单未关闭=校验拦截")
+        check("cycle.mode 变为 pause", after["mode"] == "pause", str(after))
+        check("暂停后药品仍留在「在用药品」（未停用）", after["active"] is not False, str(after))
+        check("暂停后不进入今日打卡", after["inPlan"] is False, str(after))
+        check("暂停后不再催备药（不计消耗）", after["stocked"] is False, str(after))
+        check("暂停后余量不变", after["qty"] == before["qty"], "%s -> %s" % (before["qty"], after["qty"]))
+        check("用药列表标出「暂停使用」", "暂停使用" in page.inner_text("main"))
+        page.evaluate("() => { location.hash='#/today'; }")
+        page.wait_for_timeout(1000)
+        check("今日用药不含暂停药品", "暂停测试药" not in page.inner_text("main"))
+
+        # 恢复：改回原模式，打卡与预警应回来
+        page.evaluate("() => { location.hash='#/meds'; }")
+        page.wait_for_timeout(900)
+        page.locator('#main [data-act="medDetail"]').filter(has_text="暂停测试药").first.click()
+        page.wait_for_timeout(900)
+        page.click('[data-act="medEdit"]')
+        page.wait_for_timeout(900)
+        page.select_option('#fform [name="mode"]', 'fixed')
+        page.wait_for_timeout(400)
+        page.click('#fform button[type="submit"]')
+        page.wait_for_timeout(1100)
+        restored = probe()
+        check("恢复原模式后重新进入今日打卡", restored["inPlan"] is True, str(restored))
+
+        # 清理测试数据
+        page.evaluate("() => { location.hash='#/meds'; }")
+        page.wait_for_timeout(900)
+        page.locator('#main [data-act="medDetail"]').filter(has_text="暂停测试药").first.click()
+        page.wait_for_timeout(900)
+        page.click('[data-act="medDel"]')
+        page.wait_for_timeout(700)
+        if page.locator("#cfOk").count():
+            page.click("#cfOk")
+            page.wait_for_timeout(1000)
+        check("测试药品已清理", "暂停测试药" not in page.inner_text("main"))
+        check("清理后药品数回到备份期望", page.evaluate("() => S.meds.length") == exp["meds"],
+              "库内 %d / 期望 %d" % (page.evaluate("() => S.meds.length"), exp["meds"]))
+
         browser.close()
 
     # ---- 汇总 ----
