@@ -185,8 +185,16 @@ input.sw:checked::after{left:21px}
 .cnt{position:relative}
 .cnt .n{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
 .cnt .u{font-size:11px;color:var(--muted)}
-.chips-scroll{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin:0 -2px}
-.chips-scroll::-webkit-scrollbar{display:none}
+/* 标签 / 筛选条：换行显示（一屏可见、一次点击直达）。
+   旧实现是横向滚动 + 隐藏滚动条：桌面端鼠标滚轮不会横向滚动、手机上也没有
+   任何"右侧还有内容"的提示，后面的标签等于被藏起来 —— 实测药品标签 7 个藏 3 个、
+   化验指标 8 个藏 4 个，家属根本筛不到。标签多到超过 3 行时才折叠，
+   折叠行数由 chipBar()/enhanceChipBars() 按实际渲染高度决定。 */
+.chips-wrap{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chips-wrap>.chip{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left}
+.chips-wrap>.chip-hide{display:none}
+.chip-toggle{border:1px dashed #b9c7c3;background:#fff;color:var(--primary);font-weight:600}
+.chip-toggle:hover{border-color:var(--primary)}
 
 /* ---------- 时间轴 ---------- */
 .vt{position:relative;padding-left:20px}
@@ -319,7 +327,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 /* ---------- 版本与品牌（唯一版本源，发版时只改这里） ---------- */
-const APP_VERSION = 'V1.10';
+const APP_VERSION = 'V1.11';
 const APP_NAME = '微光同行 · 胶友护理台';
 const APP_BRAND = '胶友互助 · 微光同行病友群工具';
 
@@ -415,6 +423,7 @@ function render() {
   const footer = '<footer class="foot"><b>胶友互助 · 微光同行病友群工具</b><br>数据仅保存在本机 · 内容不构成医疗建议 · 请务必遵从主治医生意见</footer>';
   const main = $('#main');
   main.innerHTML = r.render(current.params || {}) + footer;
+  try { enhanceChipBars(); } catch (e) { console.error(e); } /* 标签条按实际渲染高度决定是否折叠 */
   if (r.after) try { r.after(current.params || {}); } catch (e) { console.error(e); }
   window.scrollTo(0, 0);
 }
@@ -643,6 +652,53 @@ function emptyBox(icon, text, btn) {
 function card(title, inner, actions, cls) {
   return '<section class="card ' + (cls || '') + '">' + (title ? '<div class="card-h"><b>' + title + '</b>' + (actions ? '<span class="card-a">' + actions + '</span>' : '') + '</div>' : '') + inner + '</section>';
 }
+
+/* ---------- 标签 / 筛选条（换行显示 + 超行折叠） ----------
+   旧实现是横向滚动且隐藏滚动条，既没有"右侧还有内容"的提示，桌面端滚轮也不横向滚动，
+   标签等于被藏起来（实测：药品标签 7 个藏 3 个、化验趋势指标 8 个藏 4 个，家属筛不到）。
+   改为换行显示 —— 一屏可见、一次点击直达；只有标签多到超过 3 行时才收起尾部，
+   并给出「展开全部」按钮。展开状态按 key 记忆，重渲染后保持。
+   用法：chipBar('<span class="chip">…</span>…', { key:'meds.tags', collapse:true, style:'margin:0 0 8px' })
+   collapse 只给「筛选」用；纯信息展示（如首页提醒中心的倒数条）不要折叠，别把内容藏起来。 */
+const CHIP_MAX_ROWS = 3;
+const _chipOpen = {};
+let _chipN = 0;
+function chipBar(inner, opts) {
+  opts = opts || {};
+  return '<div class="chips-wrap"' + (opts.key ? ' data-chipbar="' + esc(opts.key) + '"' : '') +
+    (opts.collapse ? ' data-collapse="1"' : '') + (opts.style ? ' style="' + opts.style + '"' : '') + '>' + inner + '</div>';
+}
+function enhanceChipBars() {
+  $$('.chips-wrap').forEach(box => {
+    const chips = $$('.chip', box).filter(c => !c.classList.contains('chip-toggle'));
+    let btn = box.querySelector('.chip-toggle');
+    const showAll = () => chips.forEach(c => c.classList.remove('chip-hide'));
+    if (box.dataset.collapse !== '1' || chips.length < 2) { if (btn) btn.remove(); showAll(); return; }
+    const ch = chips[0].offsetHeight;
+    if (!ch) return; /* 容器未渲染（隐藏/无布局）时跳过，等下次 render */
+    if (!btn) { btn = document.createElement('button'); btn.type = 'button'; btn.className = 'chip chip-toggle'; btn.dataset.act = 'chipToggle'; box.appendChild(btn); }
+    showAll();
+    const key = box.dataset.chipbar || (box.dataset.chipbar = 'anon' + (++_chipN));
+    const limit = ch * CHIP_MAX_ROWS + 8 * (CHIP_MAX_ROWS - 1) + 1;
+    if (_chipOpen[key]) { btn.textContent = '收起 ▴'; return; }
+    if (box.offsetHeight <= limit) { btn.remove(); return; } /* 3 行内放得下：不折叠 */
+    /* 逐条从尾部收起，直到「可见标签 + 展开按钮」不超过 3 行 */
+    for (let n = chips.length - 1; n >= 1; n--) {
+      chips.forEach((c, i) => c.classList.toggle('chip-hide', i >= n));
+      if (box.offsetHeight <= limit) break;
+    }
+    btn.textContent = '展开全部 ▾';
+  });
+}
+Actions.chipToggle = el => {
+  const box = el.closest('.chips-wrap');
+  if (!box) return;
+  const key = box.dataset.chipbar || '';
+  _chipOpen[key] = !_chipOpen[key];
+  enhanceChipBars();
+};
+let _chipRzT = null;
+window.addEventListener('resize', () => { clearTimeout(_chipRzT); _chipRzT = setTimeout(() => { try { enhanceChipBars(); } catch (e) { } }, 200); });
 function daysText(s) {
   if (!s) return '';
   const d = daysBetween(todayStr(), s);
@@ -1544,11 +1600,11 @@ function renderToday() {
   cdItems.sort((a, b) => (b.stock ? 1 : 0) - (a.stock ? 1 : 0) || (a.next || '').localeCompare(b.next || ''));
   const dts = cdItems.slice(0, 6);
   if (dts.length) {
-    html += card('⏰ 提醒中心 <span class="tiny muted">倒数 · 药品余量</span>', '<div class="chips-scroll">' + dts.map(d => {
+    html += card('⏰ 提醒中心 <span class="tiny muted">倒数 · 药品余量</span>', chipBar(dts.map(d => {
       const left = daysBetween(t, d.next);
       const cls = d.stock ? (d.urgent ? 'red' : 'amber') : left < 0 ? '' : left <= 3 ? 'red' : left <= 7 ? 'amber' : '';
       return '<span class="chip ' + cls + '" data-act="goto" data-view="' + d.view + '">' + d.label + (d.stock ? '' : ' · ' + (left < 0 ? '已过' + (-left) + '天' : left === 0 ? '就是今天' : left + '天后')) + '</span>';
-    }).join('') + '</div>');
+    }).join('')));
   }
 
   /* 初始化引导 */
@@ -1839,7 +1895,8 @@ function renderLabs() {
     });
     const rf = REF[LM.trendKey];
     html += card('📈 趋势追踪 · ' + esc(rf.name) + '（' + esc(rf.unit) + '）',
-      '<div class="chips-scroll" style="margin-bottom:8px">' + topKeys.map(k => '<span class="chip' + (k === LM.trendKey ? ' on' : '') + '" data-act="labTrend" data-k="' + k + '">' + esc(REF[k].name) + '</span>').join('') + '</div>' +
+      chipBar(topKeys.map(k => '<span class="chip' + (k === LM.trendKey ? ' on' : '') + '" data-act="labTrend" data-k="' + k + '">' + esc(REF[k].name) + '</span>').join(''),
+        { key: 'labs.trend', collapse: true, style: 'margin-bottom:8px' }) +
       svgLineChart(pts, { lo: rf.lo, hi: rf.hi }, rf.unit) +
       '<p class="tiny muted" style="margin:6px 0 0">绿色带为参考区间 ' + rf.lo + ' ~ ' + rf.hi + '；红点=危急，橙点=异常。人工录入数据请以化验单为准。</p>');
   }
@@ -2161,11 +2218,12 @@ function renderMeds() {
   html += '<div class="sec-title" style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
     '<span>💊 在用药品（' + act.length + (medTagSel ? ' / 共' + S.meds.filter(m => !medPaused(m)).length : '') + '）</span>' +
     '<button class="btn mini" data-act="medNew">＋ 新增药品</button></div>';
-  /* 标签筛选条：全部 + 各标签（标签的增删改在「我的 → 标签管理 → 药品标签」） */
-  html += '<div class="chips-scroll" style="margin:0 0 8px">' +
+  /* 标签筛选条：全部 + 各标签，**换行显示**（换行而非横向滑动，保证每个标签都能看见、点得到）
+     标签的增删改在「我的 → 标签管理 → 药品标签」 */
+  html += chipBar(
     '<span class="chip' + (medTagSel ? '' : ' on') + '" data-act="medTagFilter" data-tag="">全部</span>' +
-    (S.medTags || []).map(x => '<span class="chip' + (medTagSel === x.id ? ' on' : '') + '" data-act="medTagFilter" data-tag="' + x.id + '">' + esc(x.name) + '</span>').join('') +
-    '</div>';
+    (S.medTags || []).map(x => '<span class="chip' + (medTagSel === x.id ? ' on' : '') + '" data-act="medTagFilter" data-tag="' + x.id + '">' + esc(x.name) + '</span>').join(''),
+    { key: 'meds.tags', collapse: true, style: 'margin:0 0 8px' });
   html += card('', act.length ? act.map(m => {
     const ci = medCycleInfo(m, t);
     let stockTxt = '';
@@ -2448,10 +2506,11 @@ function renderSymptoms() {
   let html = '';
   html += card('⚡ 快速记录症状',
     '<p class="small muted" style="margin:0 0 10px">全周期记录异常症状、当时的处理与恢复过程，复诊时给医生看最直观。</p>' +
-    '<div class="chips-scroll">' + SYMPTOM_PRESETS.map(p => '<span class="chip" data-act="symPreset" data-id="' + p.id + '">' + p.icon + ' ' + esc(p.name) + '</span>').join('') + '</div>');
+    chipBar(SYMPTOM_PRESETS.map(p => '<span class="chip" data-act="symPreset" data-id="' + p.id + '">' + p.icon + ' ' + esc(p.name) + '</span>').join('')));
   if (used.length > 1) {
-    html += '<div class="chips-scroll" style="margin-bottom:10px"><span class="chip' + (SYM.filter === '' ? ' on' : '') + '" data-act="symFilter" data-id="">全部</span>' +
-      used.map(p => '<span class="chip' + (SYM.filter === p.id ? ' on' : '') + '" data-act="symFilter" data-id="' + p.id + '">' + p.icon + ' ' + esc(p.name) + '</span>').join('') + '</div>';
+    html += chipBar('<span class="chip' + (SYM.filter === '' ? ' on' : '') + '" data-act="symFilter" data-id="">全部</span>' +
+      used.map(p => '<span class="chip' + (SYM.filter === p.id ? ' on' : '') + '" data-act="symFilter" data-id="' + p.id + '">' + p.icon + ' ' + esc(p.name) + '</span>').join(''),
+      { key: 'sym.filter', collapse: true, style: 'margin-bottom:10px' });
   }
   /* 严重度趋势 */
   const trendType = SYM.filter || (used[0] && used[0].id);
@@ -2608,9 +2667,10 @@ function renderTimeline() {
   if (TL.phase) list = list.filter(x => x.phaseId === TL.phase);
   let html = '';
   /* 阶段筛选 */
-  html += '<div class="chips-scroll" style="margin-bottom:10px"><span class="chip' + (TL.phase === '' ? ' on' : '') + '" data-act="tlFilter" data-id="">全部</span>' +
+  html += chipBar('<span class="chip' + (TL.phase === '' ? ' on' : '') + '" data-act="tlFilter" data-id="">全部</span>' +
     S.phases.map(p => '<span class="chip' + (TL.phase === p.id ? ' on' : '') + '" data-act="tlFilter" data-id="' + p.id + '"><span class="dot" style="background:' + (p.color || '#0e7c6b') + '"></span>' + esc(p.name) + '</span>').join('') +
-    '<span class="chip amber" data-act="goto" data-view="phases">🗂 管理阶段</span></div>';
+    '<span class="chip amber" data-act="goto" data-view="phases">🗂 管理阶段</span>',
+    { key: 'tl.phases', collapse: true, style: 'margin-bottom:10px' });
   html += card('🏥 新增诊疗记录',
     '<p class="small muted" style="margin:0 0 10px">按时间顺序记录门诊、住院、手术、放疗、化疗周期、复查；可拍病历照片存档并OCR提取文字。</p>' +
     '<div class="rowgap"><button class="btn" data-act="tlNew">＋ 新增记录</button><button class="btn ghost" data-act="tlNewOpd">📋 记门诊</button><button class="btn ghost" data-act="tlNewAdm">🛏️ 记住院</button></div>');
@@ -3113,8 +3173,9 @@ function renderFiles() {
   html += card('📁 电子资料存档',
     '<p class="small muted" style="margin:0 0 10px">门诊病历、出院小结、检查报告、影像光盘封面、发票…拍照或上传文件（支持 PDF），按阶段分类永久保存，换手机前记得导出备份。</p>' +
     '<div class="rowgap"><button class="btn" data-act="fileNew">＋ 上传/拍照</button></div>');
-  html += '<div class="chips-scroll" style="margin-bottom:10px"><span class="chip' + (FL.kind === '' ? ' on' : '') + '" data-act="fileFilter" data-id="">全部(' + S.files.length + ')</span>' +
-    tagNames('fileKinds').map(k => { const n = S.files.filter(x => x.kind === k).length; return n ? '<span class="chip' + (FL.kind === k ? ' on' : '') + '" data-act="fileFilter" data-id="' + esc(k) + '">' + fileIcon(k) + ' ' + esc(k) + '(' + n + ')</span>' : ''; }).join('') + '</div>';
+  html += chipBar('<span class="chip' + (FL.kind === '' ? ' on' : '') + '" data-act="fileFilter" data-id="">全部(' + S.files.length + ')</span>' +
+    tagNames('fileKinds').map(k => { const n = S.files.filter(x => x.kind === k).length; return n ? '<span class="chip' + (FL.kind === k ? ' on' : '') + '" data-act="fileFilter" data-id="' + esc(k) + '">' + fileIcon(k) + ' ' + esc(k) + '(' + n + ')</span>' : ''; }).join(''),
+    { key: 'files.kinds', collapse: true, style: 'margin-bottom:10px' });
   html += list.length ? card('', list.map(x => {
     const thumb = (x.images || [])[0];
     const isImg = thumb && thumb.startsWith('data:image');
@@ -3256,9 +3317,10 @@ function renderMemos() {
     '<p class="small muted" style="margin:0 0 10px">可分组、可周期循环提醒（每N天/周/月，自动记录轮次），并可从药品、住院记录中一键创建关联备忘。</p>' +
     '<div class="rowgap"><button class="btn" data-act="memoNew">＋ 新建备忘</button><button class="btn ghost" data-act="memoTpl">📋 用模板：门诊问题清单</button></div>');
   if (groups.length || S.memos.some(x => x.pinned)) {
-    html += '<div class="chips-scroll" style="margin-bottom:10px"><span class="chip' + (MG.f === '' ? ' on' : '') + '" data-act="memoGroup" data-id="">全部(' + S.memos.length + ')</span>' +
+    html += chipBar('<span class="chip' + (MG.f === '' ? ' on' : '') + '" data-act="memoGroup" data-id="">全部(' + S.memos.length + ')</span>' +
       (S.memos.some(x => x.pinned) ? '<span class="chip' + (MG.f === '_pin' ? ' on' : '') + '" data-act="memoGroup" data-id="_pin">📌 置顶</span>' : '') +
-      groups.map(g => '<span class="chip' + (MG.f === g ? ' on' : '') + '" data-act="memoGroup" data-id="' + esc(g) + '">' + esc(g) + '(' + S.memos.filter(x => (x.group || '').trim() === g).length + ')</span>').join('') + '</div>';
+      groups.map(g => '<span class="chip' + (MG.f === g ? ' on' : '') + '" data-act="memoGroup" data-id="' + esc(g) + '">' + esc(g) + '(' + S.memos.filter(x => (x.group || '').trim() === g).length + ')</span>').join(''),
+      { key: 'memos.groups', collapse: true, style: 'margin-bottom:10px' });
   }
   html += list.length ? card('', list.map(x => {
     const next = memoNextDate(x), round = memoRoundNo(x);

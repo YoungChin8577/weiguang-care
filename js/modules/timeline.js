@@ -9,9 +9,10 @@ function renderTimeline() {
   if (TL.phase) list = list.filter(x => x.phaseId === TL.phase);
   let html = '';
   /* 阶段筛选 */
-  html += '<div class="chips-scroll" style="margin-bottom:10px"><span class="chip' + (TL.phase === '' ? ' on' : '') + '" data-act="tlFilter" data-id="">全部</span>' +
+  html += chipBar('<span class="chip' + (TL.phase === '' ? ' on' : '') + '" data-act="tlFilter" data-id="">全部</span>' +
     S.phases.map(p => '<span class="chip' + (TL.phase === p.id ? ' on' : '') + '" data-act="tlFilter" data-id="' + p.id + '"><span class="dot" style="background:' + (p.color || '#0e7c6b') + '"></span>' + esc(p.name) + '</span>').join('') +
-    '<span class="chip amber" data-act="goto" data-view="phases">🗂 管理阶段</span></div>';
+    '<span class="chip amber" data-act="goto" data-view="phases">🗂 管理阶段</span>',
+    { key: 'tl.phases', collapse: true, style: 'margin-bottom:10px' });
   html += card('🏥 新增诊疗记录',
     '<p class="small muted" style="margin:0 0 10px">按时间顺序记录门诊、住院、手术、放疗、化疗周期、复查；可拍病历照片存档并OCR提取文字。</p>' +
     '<div class="rowgap"><button class="btn" data-act="tlNew">＋ 新增记录</button><button class="btn ghost" data-act="tlNewOpd">📋 记门诊</button><button class="btn ghost" data-act="tlNewAdm">🛏️ 记住院</button></div>');

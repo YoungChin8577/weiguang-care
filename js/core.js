@@ -6,7 +6,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 /* ---------- 版本与品牌（唯一版本源，发版时只改这里） ---------- */
-const APP_VERSION = 'V1.10';
+const APP_VERSION = 'V1.11';
 const APP_NAME = '微光同行 · 胶友护理台';
 const APP_BRAND = '胶友互助 · 微光同行病友群工具';
 
@@ -102,6 +102,7 @@ function render() {
   const footer = '<footer class="foot"><b>胶友互助 · 微光同行病友群工具</b><br>数据仅保存在本机 · 内容不构成医疗建议 · 请务必遵从主治医生意见</footer>';
   const main = $('#main');
   main.innerHTML = r.render(current.params || {}) + footer;
+  try { enhanceChipBars(); } catch (e) { console.error(e); } /* 标签条按实际渲染高度决定是否折叠 */
   if (r.after) try { r.after(current.params || {}); } catch (e) { console.error(e); }
   window.scrollTo(0, 0);
 }
@@ -330,6 +331,53 @@ function emptyBox(icon, text, btn) {
 function card(title, inner, actions, cls) {
   return '<section class="card ' + (cls || '') + '">' + (title ? '<div class="card-h"><b>' + title + '</b>' + (actions ? '<span class="card-a">' + actions + '</span>' : '') + '</div>' : '') + inner + '</section>';
 }
+
+/* ---------- 标签 / 筛选条（换行显示 + 超行折叠） ----------
+   旧实现是横向滚动且隐藏滚动条，既没有"右侧还有内容"的提示，桌面端滚轮也不横向滚动，
+   标签等于被藏起来（实测：药品标签 7 个藏 3 个、化验趋势指标 8 个藏 4 个，家属筛不到）。
+   改为换行显示 —— 一屏可见、一次点击直达；只有标签多到超过 3 行时才收起尾部，
+   并给出「展开全部」按钮。展开状态按 key 记忆，重渲染后保持。
+   用法：chipBar('<span class="chip">…</span>…', { key:'meds.tags', collapse:true, style:'margin:0 0 8px' })
+   collapse 只给「筛选」用；纯信息展示（如首页提醒中心的倒数条）不要折叠，别把内容藏起来。 */
+const CHIP_MAX_ROWS = 3;
+const _chipOpen = {};
+let _chipN = 0;
+function chipBar(inner, opts) {
+  opts = opts || {};
+  return '<div class="chips-wrap"' + (opts.key ? ' data-chipbar="' + esc(opts.key) + '"' : '') +
+    (opts.collapse ? ' data-collapse="1"' : '') + (opts.style ? ' style="' + opts.style + '"' : '') + '>' + inner + '</div>';
+}
+function enhanceChipBars() {
+  $$('.chips-wrap').forEach(box => {
+    const chips = $$('.chip', box).filter(c => !c.classList.contains('chip-toggle'));
+    let btn = box.querySelector('.chip-toggle');
+    const showAll = () => chips.forEach(c => c.classList.remove('chip-hide'));
+    if (box.dataset.collapse !== '1' || chips.length < 2) { if (btn) btn.remove(); showAll(); return; }
+    const ch = chips[0].offsetHeight;
+    if (!ch) return; /* 容器未渲染（隐藏/无布局）时跳过，等下次 render */
+    if (!btn) { btn = document.createElement('button'); btn.type = 'button'; btn.className = 'chip chip-toggle'; btn.dataset.act = 'chipToggle'; box.appendChild(btn); }
+    showAll();
+    const key = box.dataset.chipbar || (box.dataset.chipbar = 'anon' + (++_chipN));
+    const limit = ch * CHIP_MAX_ROWS + 8 * (CHIP_MAX_ROWS - 1) + 1;
+    if (_chipOpen[key]) { btn.textContent = '收起 ▴'; return; }
+    if (box.offsetHeight <= limit) { btn.remove(); return; } /* 3 行内放得下：不折叠 */
+    /* 逐条从尾部收起，直到「可见标签 + 展开按钮」不超过 3 行 */
+    for (let n = chips.length - 1; n >= 1; n--) {
+      chips.forEach((c, i) => c.classList.toggle('chip-hide', i >= n));
+      if (box.offsetHeight <= limit) break;
+    }
+    btn.textContent = '展开全部 ▾';
+  });
+}
+Actions.chipToggle = el => {
+  const box = el.closest('.chips-wrap');
+  if (!box) return;
+  const key = box.dataset.chipbar || '';
+  _chipOpen[key] = !_chipOpen[key];
+  enhanceChipBars();
+};
+let _chipRzT = null;
+window.addEventListener('resize', () => { clearTimeout(_chipRzT); _chipRzT = setTimeout(() => { try { enhanceChipBars(); } catch (e) { } }, 200); });
 function daysText(s) {
   if (!s) return '';
   const d = daysBetween(todayStr(), s);

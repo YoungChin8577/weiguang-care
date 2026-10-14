@@ -42,9 +42,10 @@ function renderMemos() {
     '<p class="small muted" style="margin:0 0 10px">可分组、可周期循环提醒（每N天/周/月，自动记录轮次），并可从药品、住院记录中一键创建关联备忘。</p>' +
     '<div class="rowgap"><button class="btn" data-act="memoNew">＋ 新建备忘</button><button class="btn ghost" data-act="memoTpl">📋 用模板：门诊问题清单</button></div>');
   if (groups.length || S.memos.some(x => x.pinned)) {
-    html += '<div class="chips-scroll" style="margin-bottom:10px"><span class="chip' + (MG.f === '' ? ' on' : '') + '" data-act="memoGroup" data-id="">全部(' + S.memos.length + ')</span>' +
+    html += chipBar('<span class="chip' + (MG.f === '' ? ' on' : '') + '" data-act="memoGroup" data-id="">全部(' + S.memos.length + ')</span>' +
       (S.memos.some(x => x.pinned) ? '<span class="chip' + (MG.f === '_pin' ? ' on' : '') + '" data-act="memoGroup" data-id="_pin">📌 置顶</span>' : '') +
-      groups.map(g => '<span class="chip' + (MG.f === g ? ' on' : '') + '" data-act="memoGroup" data-id="' + esc(g) + '">' + esc(g) + '(' + S.memos.filter(x => (x.group || '').trim() === g).length + ')</span>').join('') + '</div>';
+      groups.map(g => '<span class="chip' + (MG.f === g ? ' on' : '') + '" data-act="memoGroup" data-id="' + esc(g) + '">' + esc(g) + '(' + S.memos.filter(x => (x.group || '').trim() === g).length + ')</span>').join(''),
+      { key: 'memos.groups', collapse: true, style: 'margin-bottom:10px' });
   }
   html += list.length ? card('', list.map(x => {
     const next = memoNextDate(x), round = memoRoundNo(x);

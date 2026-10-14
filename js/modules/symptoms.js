@@ -12,10 +12,11 @@ function renderSymptoms() {
   let html = '';
   html += card('⚡ 快速记录症状',
     '<p class="small muted" style="margin:0 0 10px">全周期记录异常症状、当时的处理与恢复过程，复诊时给医生看最直观。</p>' +
-    '<div class="chips-scroll">' + SYMPTOM_PRESETS.map(p => '<span class="chip" data-act="symPreset" data-id="' + p.id + '">' + p.icon + ' ' + esc(p.name) + '</span>').join('') + '</div>');
+    chipBar(SYMPTOM_PRESETS.map(p => '<span class="chip" data-act="symPreset" data-id="' + p.id + '">' + p.icon + ' ' + esc(p.name) + '</span>').join('')));
   if (used.length > 1) {
-    html += '<div class="chips-scroll" style="margin-bottom:10px"><span class="chip' + (SYM.filter === '' ? ' on' : '') + '" data-act="symFilter" data-id="">全部</span>' +
-      used.map(p => '<span class="chip' + (SYM.filter === p.id ? ' on' : '') + '" data-act="symFilter" data-id="' + p.id + '">' + p.icon + ' ' + esc(p.name) + '</span>').join('') + '</div>';
+    html += chipBar('<span class="chip' + (SYM.filter === '' ? ' on' : '') + '" data-act="symFilter" data-id="">全部</span>' +
+      used.map(p => '<span class="chip' + (SYM.filter === p.id ? ' on' : '') + '" data-act="symFilter" data-id="' + p.id + '">' + p.icon + ' ' + esc(p.name) + '</span>').join(''),
+      { key: 'sym.filter', collapse: true, style: 'margin-bottom:10px' });
   }
   /* 严重度趋势 */
   const trendType = SYM.filter || (used[0] && used[0].id);

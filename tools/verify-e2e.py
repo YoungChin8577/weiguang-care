@@ -304,6 +304,82 @@ def main():
         check("用药页仍可筛选标签", page.locator('[data-act="medTagFilter"]').count() >= 7)
         check("用药页已移除标签管理入口", page.locator('[data-act="medTags"]').count() == 0)
 
+        # ---- 7d. 标签条换行显示（V1.11）：横向滑动 + 隐藏滚动条会把标签"藏起来"筛不到 ----
+        print("\n[7d] 标签条换行显示（末尾标签不再被藏起来）")
+        BAR = """(key) => {
+          const box = document.querySelector('[data-chipbar="%s"]');
+          if (!box) return {found:false};
+          const chips = [...box.children].filter(k => k.classList.contains('chip') && !k.classList.contains('chip-toggle'));
+          const vis = chips.filter(k => k.offsetWidth > 0);
+          const cw = box.clientWidth;
+          return {found:true, chips:chips.length, visible:vis.length,
+            overflowX: box.scrollWidth > cw + 1, rows:[...new Set(vis.map(k => k.offsetTop))].length,
+            beyond: vis.filter(k => k.offsetLeft + k.offsetWidth > cw + 1).map(k => k.innerText.trim())};
+        }"""
+        mb = page.evaluate(BAR % "meds.tags")
+        check("药品标签条存在且标签齐全", mb["found"] and mb["chips"] >= 7, str(mb))
+        check("药品标签条无横向溢出（改为换行）", not mb["overflowX"], "scrollWidth 超出去就是没换行")
+        check("药品标签全部在容器内可见", not mb["beyond"], "被挤出容器: %s" % mb["beyond"])
+        # 末尾标签确实可点、可筛（V1.10 及以前它在屏幕外，点不到）
+        last_tag = page.locator('[data-chipbar="meds.tags"] .chip:not(.chip-toggle)').last
+        last_txt = last_tag.inner_text().strip()
+        last_tag.click()
+        page.wait_for_timeout(800)
+        on_txt = page.locator('[data-chipbar="meds.tags"] .chip.on').inner_text().strip()
+        check("末尾标签可点击并生效筛选", on_txt == last_txt, "选中=%s 期望=%s" % (on_txt, last_txt))
+        page.locator('[data-chipbar="meds.tags"] .chip').first.click()   # 回到「全部」
+        page.wait_for_timeout(700)
+
+        # 趋势追踪的指标条：临时注入化验数据（只改内存不落库），验完即还原
+        page.evaluate("""() => {
+          const keys = ['WBC','NEUT','NEUT_PCT','LYM','RBC','HGB','HCT','PLT','ALT','AST','CREA','BUN','GLU','K','NA','CA','CRP','TBIL','ALB'];
+          const base = {WBC:4.2,NEUT:2.1,NEUT_PCT:55,LYM:1.5,RBC:4.1,HGB:120,HCT:38,PLT:180,ALT:30,AST:28,CREA:70,BUN:5,GLU:5,K:4,NA:141,CA:2.3,CRP:3,TBIL:12,ALB:44};
+          window.__probeLabs = S.labs;
+          S.labs = [0,14,28,42,56,70].map((d, i) => {
+            const items = {};
+            keys.forEach((k, j) => { items[k] = Math.round(base[k] * (1 + 0.06 * Math.sin(i + j)) * 100) / 100; });
+            const dt = new Date(Date.now() - (70 - d) * 864e5);
+            return {id:'probe'+i, date:dt.toISOString().slice(0,10), time:'09:00', type:'血常规', items, note:'', images:[], phaseId:'', source:'manual'};
+          });
+          location.hash = '#/labs'; render();
+        }""")
+        page.wait_for_timeout(1000)
+        lb = page.evaluate(BAR % "labs.trend")
+        check("趋势追踪指标条存在", lb.get("found") and lb.get("chips") >= 6, str(lb))
+        check("趋势指标条无横向溢出（改为换行）", lb.get("found") and not lb["overflowX"], str(lb))
+        check("趋势指标全部在容器内可见", lb.get("found") and not lb["beyond"], "被挤出容器: %s" % lb.get("beyond"))
+        check("指标条未超出 3 行（超行会自动折叠）", lb.get("found") and lb["rows"] <= 3, str(lb))
+        page.screenshot(path=str(OUT / "7-标签条换行.png"))
+
+        # 标签多到超行时必须折叠，且「展开全部」可点开全部标签
+        page.evaluate("""() => {
+          S.medTags = (S.medTags || []).concat(Array.from({length:14}, (_, i) => ({id:'x'+i, name:'自建标签'+(i+1)+'号'})));
+          location.hash = '#/meds'; render();
+        }""")
+        page.wait_for_timeout(900)
+        many = page.evaluate(BAR % "meds.tags")
+        check("标签超 3 行时自动折叠", many["visible"] < many["chips"], str(many))
+        check("折叠后仍有标签可见", many["visible"] > 0, str(many))
+        check("折叠时给出「展开全部」按钮",
+              page.locator('[data-chipbar="meds.tags"] .chip-toggle').count() == 1
+              and "展开" in page.locator('[data-chipbar="meds.tags"] .chip-toggle').inner_text())
+        page.locator('[data-chipbar="meds.tags"] .chip-toggle').click()
+        page.wait_for_timeout(600)
+        expd = page.evaluate(BAR % "meds.tags")
+        check("点「展开全部」后所有标签可见", expd["visible"] == expd["chips"], str(expd))
+        check("展开后按钮变为「收起」",
+              "收起" in page.locator('[data-chipbar="meds.tags"] .chip-toggle').inner_text())
+        page.screenshot(path=str(OUT / "7b-标签折叠展开.png"))
+        # 还原内存数据（未 save，不落库）
+        page.evaluate("""() => {
+          S.medTags = S.medTags.filter(t => !t.id.startsWith('x'));
+          S.labs = window.__probeLabs || [];
+          location.hash = '#/today'; render();
+        }""")
+        page.wait_for_timeout(700)
+        check("化验数据已还原（未污染导入数据）", page.evaluate("() => S.labs.length") == 0,
+              "labs=%d" % page.evaluate("() => S.labs.length"))
+
         # ---- 7c. 各模块表单的下拉确实取自定义标签字典（改名前后的项目都要在） ----
         print("\n[7c] 各模块表单使用自定义标签字典")
         # 花费分类改名后，表单下拉应出现新名字

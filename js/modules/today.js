@@ -40,11 +40,11 @@ function renderToday() {
   cdItems.sort((a, b) => (b.stock ? 1 : 0) - (a.stock ? 1 : 0) || (a.next || '').localeCompare(b.next || ''));
   const dts = cdItems.slice(0, 6);
   if (dts.length) {
-    html += card('⏰ 提醒中心 <span class="tiny muted">倒数 · 药品余量</span>', '<div class="chips-scroll">' + dts.map(d => {
+    html += card('⏰ 提醒中心 <span class="tiny muted">倒数 · 药品余量</span>', chipBar(dts.map(d => {
       const left = daysBetween(t, d.next);
       const cls = d.stock ? (d.urgent ? 'red' : 'amber') : left < 0 ? '' : left <= 3 ? 'red' : left <= 7 ? 'amber' : '';
       return '<span class="chip ' + cls + '" data-act="goto" data-view="' + d.view + '">' + d.label + (d.stock ? '' : ' · ' + (left < 0 ? '已过' + (-left) + '天' : left === 0 ? '就是今天' : left + '天后')) + '</span>';
-    }).join('') + '</div>');
+    }).join('')));
   }
 
   /* 初始化引导 */

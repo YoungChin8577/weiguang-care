@@ -13,8 +13,9 @@ function renderFiles() {
   html += card('📁 电子资料存档',
     '<p class="small muted" style="margin:0 0 10px">门诊病历、出院小结、检查报告、影像光盘封面、发票…拍照或上传文件（支持 PDF），按阶段分类永久保存，换手机前记得导出备份。</p>' +
     '<div class="rowgap"><button class="btn" data-act="fileNew">＋ 上传/拍照</button></div>');
-  html += '<div class="chips-scroll" style="margin-bottom:10px"><span class="chip' + (FL.kind === '' ? ' on' : '') + '" data-act="fileFilter" data-id="">全部(' + S.files.length + ')</span>' +
-    tagNames('fileKinds').map(k => { const n = S.files.filter(x => x.kind === k).length; return n ? '<span class="chip' + (FL.kind === k ? ' on' : '') + '" data-act="fileFilter" data-id="' + esc(k) + '">' + fileIcon(k) + ' ' + esc(k) + '(' + n + ')</span>' : ''; }).join('') + '</div>';
+  html += chipBar('<span class="chip' + (FL.kind === '' ? ' on' : '') + '" data-act="fileFilter" data-id="">全部(' + S.files.length + ')</span>' +
+    tagNames('fileKinds').map(k => { const n = S.files.filter(x => x.kind === k).length; return n ? '<span class="chip' + (FL.kind === k ? ' on' : '') + '" data-act="fileFilter" data-id="' + esc(k) + '">' + fileIcon(k) + ' ' + esc(k) + '(' + n + ')</span>' : ''; }).join(''),
+    { key: 'files.kinds', collapse: true, style: 'margin-bottom:10px' });
   html += list.length ? card('', list.map(x => {
     const thumb = (x.images || [])[0];
     const isImg = thumb && thumb.startsWith('data:image');

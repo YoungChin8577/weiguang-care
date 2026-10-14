@@ -40,7 +40,8 @@ function renderLabs() {
     });
     const rf = REF[LM.trendKey];
     html += card('📈 趋势追踪 · ' + esc(rf.name) + '（' + esc(rf.unit) + '）',
-      '<div class="chips-scroll" style="margin-bottom:8px">' + topKeys.map(k => '<span class="chip' + (k === LM.trendKey ? ' on' : '') + '" data-act="labTrend" data-k="' + k + '">' + esc(REF[k].name) + '</span>').join('') + '</div>' +
+      chipBar(topKeys.map(k => '<span class="chip' + (k === LM.trendKey ? ' on' : '') + '" data-act="labTrend" data-k="' + k + '">' + esc(REF[k].name) + '</span>').join(''),
+        { key: 'labs.trend', collapse: true, style: 'margin-bottom:8px' }) +
       svgLineChart(pts, { lo: rf.lo, hi: rf.hi }, rf.unit) +
       '<p class="tiny muted" style="margin:6px 0 0">绿色带为参考区间 ' + rf.lo + ' ~ ' + rf.hi + '；红点=危急，橙点=异常。人工录入数据请以化验单为准。</p>');
   }

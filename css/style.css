@@ -173,8 +173,16 @@ input.sw:checked::after{left:21px}
 .cnt{position:relative}
 .cnt .n{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
 .cnt .u{font-size:11px;color:var(--muted)}
-.chips-scroll{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin:0 -2px}
-.chips-scroll::-webkit-scrollbar{display:none}
+/* 标签 / 筛选条：换行显示（一屏可见、一次点击直达）。
+   旧实现是横向滚动 + 隐藏滚动条：桌面端鼠标滚轮不会横向滚动、手机上也没有
+   任何"右侧还有内容"的提示，后面的标签等于被藏起来 —— 实测药品标签 7 个藏 3 个、
+   化验指标 8 个藏 4 个，家属根本筛不到。标签多到超过 3 行时才折叠，
+   折叠行数由 chipBar()/enhanceChipBars() 按实际渲染高度决定。 */
+.chips-wrap{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chips-wrap>.chip{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left}
+.chips-wrap>.chip-hide{display:none}
+.chip-toggle{border:1px dashed #b9c7c3;background:#fff;color:var(--primary);font-weight:600}
+.chip-toggle:hover{border-color:var(--primary)}
 
 /* ---------- 时间轴 ---------- */
 .vt{position:relative;padding-left:20px}

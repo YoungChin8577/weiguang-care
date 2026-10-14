@@ -91,11 +91,12 @@ function renderMeds() {
   html += '<div class="sec-title" style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
     '<span>💊 在用药品（' + act.length + (medTagSel ? ' / 共' + S.meds.filter(m => !medPaused(m)).length : '') + '）</span>' +
     '<button class="btn mini" data-act="medNew">＋ 新增药品</button></div>';
-  /* 标签筛选条：全部 + 各标签（标签的增删改在「我的 → 标签管理 → 药品标签」） */
-  html += '<div class="chips-scroll" style="margin:0 0 8px">' +
+  /* 标签筛选条：全部 + 各标签，**换行显示**（换行而非横向滑动，保证每个标签都能看见、点得到）
+     标签的增删改在「我的 → 标签管理 → 药品标签」 */
+  html += chipBar(
     '<span class="chip' + (medTagSel ? '' : ' on') + '" data-act="medTagFilter" data-tag="">全部</span>' +
-    (S.medTags || []).map(x => '<span class="chip' + (medTagSel === x.id ? ' on' : '') + '" data-act="medTagFilter" data-tag="' + x.id + '">' + esc(x.name) + '</span>').join('') +
-    '</div>';
+    (S.medTags || []).map(x => '<span class="chip' + (medTagSel === x.id ? ' on' : '') + '" data-act="medTagFilter" data-tag="' + x.id + '">' + esc(x.name) + '</span>').join(''),
+    { key: 'meds.tags', collapse: true, style: 'margin:0 0 8px' });
   html += card('', act.length ? act.map(m => {
     const ci = medCycleInfo(m, t);
     let stockTxt = '';
