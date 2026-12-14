@@ -14,8 +14,10 @@
 | `微光同行-胶友护理台-V1.11.html` | V1.11 | 2026-10-14 | 标签筛选条由「横向滑动」改为**换行显示**（超 3 行才折叠），末尾标签不再被藏起来。见下 |
 | `微光同行-胶友护理台-V2.0.html` | V2.0 | 2026-12-14 | **专病全周期重构**：底部改「病程/指南」、4 分型治疗路线、20 类症状分级处置、MRI 鉴别矩阵、问诊小抄、专病治疗追踪、15 项缺陷清零。见下 |
 | `微光同行-胶友护理台-V2.1.html` | V2.1 | 2026-12-14 | **第三阶段知识与导航引擎**：关键时间窗自动雷达、分型决策分支、资料打包勾选、交互式假性进展/坏死鉴别向导、36 词个体化禁忌速查、6 大可打卡康复护理包；同步内联 `js/native.js`（425 KB / 磁盘 521 KB）。见下 |
-| `微光同行-胶友护理台-V2.1.apk`（已 `.gitignore`） | **V2.1 (Android)** | 2026-12-14 | **Android 原生安装包**（Capacitor 7，3.20 MB）：由私有仓库 `YoungChin8577/weiguang-care` Release `android-V2.1` 签名构建；支持系统文件分享、14 天定时吃药通知、Android `PrintManager` 原生打印/存 PDF（注：GitHub Release 原始资产名去除中文后为 `-.-V2.1.apk`，下载后已重命名为本文件名） |
-| `dist/微光同行-胶友护理台(单文件版).html`（不在本目录） | **V2.1** | 2026-12-14 | 当前 Web 单文件交付物 |
+| `微光同行-胶友护理台-V2.1.apk`（已 `.gitignore`） | V2.1 (Android) | 2026-12-14 | **Android 原生安装包**（Capacitor 7，3.20 MB）：私有仓库 `YoungChin8577/weiguang-care` Release `android-V2.1` 签名构建（注：Release 原始资产名去除中文后为 `-.-V2.1.apk`） |
+| `微光同行-胶友护理台-V2.2.html` | **V2.2** | 2026-12-14 | **全面审查修复 + UI 多端精修 + 公益品牌强化**：P0/P1 全清零、首页紧凑瘦身、复诊小抄补全专病追踪、内联 `js/brand.js` 与双二维码窗口（`build.mjs` `492 KB` / 磁盘 `604,888` 字节）。见下 |
+| `微光同行-胶友护理台-V2.2.apk`（已 `.gitignore`） | **V2.2 (Android)** | 2026-12-14 | **Android 原生安装包**（Capacitor 7，`3.59 MB` / `3,760,161` 字节，`versionCode 220`）：Release `android-V2.2`（`WeiGuang-Care-V2.2.apk`，SHA-256 `73DBF19D997DB48AAD30B59D8FD53F77DF7561583B3AC2774DF6B463ADBAE745`），已修复 Android 15 Edge-to-Edge、35 天滚动提醒、资料 PDF 导出与重绘品牌启动屏 |
+| `dist/微光同行-胶友护理台(单文件版).html`（不在本目录） | **V2.2** | 2026-12-14 | 当前 Web 单文件交付物 |
 
 > **V1.5**（2026-09-23 立为基线，未单独归档）：在 V1.4 基础上含**一处功能变更** ——
 > 用药余量预警阈值由硬编码「剩 ≤ 5 天」改为可自定义（`stock.days` 为空时仍默认 5）；
@@ -221,20 +223,34 @@
 5. **修复与验收**：顺带修复 `pathway.js` 展开面板内 `onclick="event.stopPropagation()"` 拦截 `document` 事件委托导致清单与按钮无响应的隐患；`node tools/test-clinical.mjs`（19/19 全绿）、`verify-e2e.py --file` 与 `verify-e2e.py` 双模式全绿（0 JS error）。
 6. **Android 原生客户端与云端打包（同日增强）**：新增 `js/native.js`（共 26 个脚本）与 `android-app/`（Capacitor 7 + 自定义 `NativePrintPlugin.java`），支持系统分享/导出（含 UTF-8 BOM CSV 与图片）、14 天本地定时吃药通知（避开停用与 5+23 休药日，锁屏绝不露患者姓名）及 `PrintManager` 原生打印/保存 PDF；私有仓库 `YoungChin8577/weiguang-care` 通过 `.github/workflows/build-android-apk.yml` 自动完成构建与 `apksigner` 验签（Run `49240985214` 耗时 4m10s 通过，Release Tag `android-V2.1`）。重构收口验收：`test-clinical.mjs`（20/20 全绿）、`verify-e2e.py --file`（全绿，0 JS error）、`build.mjs --check`（425 KB）。
 
+## V2.2
+
+针对上线病友群前全盘代码与 7 组视口实测审查，一次性合入 **A 包（P0/P1 修复与功能补齐）+ B 包（公益品牌强化与双二维码社群窗口）+ C 包（首页瘦身与多端适配）**：
+
+1. **P0/P1 隐患清零**：
+   - 修复首页时间窗雷达卡点击 `view='pathway'` 原地不跳转与 `golden_rehab` 未切 `care` Tab、`rtEdit` 默认开关为关闭、资料库 PDF `download` 在 Android WebView 失效、`today` 日程停用计数溢出与动态类型未转义、电场/激素删除缺二次确认；
+   - Android 原生层开启 `adjustMarginsForEdgeToEdge: "force"`（防 Android 15 顶栏/手势条遮挡）、`allowBackup="false"`、浅色主题锁死、`NativePrintPlugin` 安全销毁管理、`build.gradle` 升级 `versionCode 220` / `versionName "2.2.0"`，CI 产物改为纯 ASCII `WeiGuang-Care-${VER}.apk`；
+   - 提醒引擎升级为 **35 天滚动窗口**（覆盖完整 5+23 周期）并接入 `buildDateNotificationPlan`（重要复查节点前夕/当天 `09:00` 提醒），支持后台恢复自动重排、关停/清空自动清旧闹钟、点击通知回首页及 Android 14+ 精确闹钟权限检测引导。
+2. **「胶友互助 · 微光同行」公益品牌植入（`js/brand.js` · 共 27 脚本）**：
+   - 统一内联青绿四角微光星 SVG、统一官方弹窗 `Actions.showCommunity`（展示微信公众号「**胶友互助**」与小红书「**只道寻常** · `95648923769`」高清裁剪优化二维码，支持点击放大/复制/保存及一键免费分享给病友）、重绘全尺寸 Android 品牌启动屏 `splash.png`，并在问诊小抄/床头卡/防走失卡/安抚屏注入克制公益落款。
+3. **UI 瘦身与 7 视口全适配**：
+   - 首页日程默认折叠前 2 项未完成 + 进度条、新增「一键清空演示数据」与「患者提示卡」快捷入口；二级页自动隐藏顶栏右侧品牌胶囊彻底解决 320px/360px+大字标题截断；所有详情/特医食品/花费子费用表格套 `.tb-wrap`；「指南」四段按钮改上下双层防大字参差；粘贴识字置为化验单识别首推按钮；问诊小抄补全放疗/TTFields/激素递减汇总。
+4. **验收实测**：`node build.mjs --check`（`492 KB` / 磁盘 `604,888` 字节）、`node tools/test-clinical.mjs`（**22/22 全绿**）、`python tools/verify-e2e.py --file`（**[1]~[13] 全部通过，0 JS 错误**）、7 组视口 × 17 路由 + 社群弹窗 Playwright 复测（**0 布局问题 / 0 JS 错误**）；GitHub Actions Run `49250904550`（`2m12s`）构建并 `apksigner` 验签发布 Release `android-V2.2`。
+
 ## 发版流程
 
 改版本号只需改一处：`js/core.js` 的 `APP_VERSION`。
 
 ```bash
 # 1. 改 js/ 源码（不要直接改 dist 里的单文件）
-# 2. 改 js/core.js 的 APP_VERSION，例如 V2.1（若同步发 Android 版，同步 android-app/android/app/build.gradle 的 versionCode/versionName）
+# 2. 改 js/core.js 的 APP_VERSION，例如 V2.2（若同步发 Android 版，同步 android-app/android/app/build.gradle 的 versionCode/versionName 与 package.json）
 node build.mjs                    # 重建交付物
 node build.mjs --check            # 确认已同步
-node tools/test-clinical.mjs      # 临床规则、导航引擎与提醒计划单测（20项）
+node tools/test-clinical.mjs      # 临床规则、导航引擎、提醒计划与品牌单测（22项）
 python tools/verify-e2e.py --file # 端到端验收（单文件版）
 python tools/verify-e2e.py        # 端到端验收（源码版，需先 node server.js）
-cp "dist/微光同行-胶友护理台(单文件版).html" "releases/微光同行-胶友护理台-V2.1.html"   # 归档
-git add -A && git commit -m "V2.1: ..."
+cp "dist/微光同行-胶友护理台(单文件版).html" "releases/微光同行-胶友护理台-V2.2.html"   # 归档
+git add -A && git commit -m "V2.2: ..."
 ```
 
 ⚠️ **新增 js 模块时，`index.html` 的 `<script>` 与 `build.mjs` 的 scripts 白名单都要加**（两处都是显式列表，不是 glob）。

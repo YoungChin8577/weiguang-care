@@ -36,8 +36,8 @@
 | 项 | 内容 |
 |---|---|
 | 形态 | 纯前端单页应用，Vanilla JS，**零运行时依赖、零上传** |
-| 源码 | `js/`（core/native/clinical/lab-parser/data-guides/data-presets/charts/ocr/app）+ `js/modules/`（17 个业务模块）+ `css/style.css` |
-| 构建 | `node build.mjs` → 把 CSS/JS 26 个脚本内联进单文件，产出 `dist/微光同行-胶友护理台(单文件版).html`（`build.mjs` 口径约 425 KB / 磁盘约 521 KB）；另配 `android-app/`（Capacitor 7）云端打包 signed Release APK |
+| 源码 | `js/`（core/native/brand/clinical/lab-parser/data-guides/data-presets/charts/ocr/app）+ `js/modules/`（17 个业务模块）+ `css/style.css` |
+| 构建 | `node build.mjs` → 把 CSS/JS 27 个脚本内联进单文件，产出 `dist/微光同行-胶友护理台(单文件版).html`（`build.mjs` 口径 `492 KB` / 磁盘 `604,888` 字节）；另配 `android-app/`（Capacitor 7，已开启 `adjustMarginsForEdgeToEdge: "force"`、`allowBackup="false"` 与浅色主题锁死）云端打包 signed Release APK |
 | 存储 | IndexedDB 库 `weiguang-care`，store `kv`（`version: 2` 状态，支持 `migrateV1ToV2` 无损升级）+ `snaps`（存档快照）；失败自动降级 localStorage |
 | 本地服务 | `server.js`（Node，默认 8765，严格路径穿越校验；`/__save` 测试上传端点默认禁用 403，仅 `--dev` 或 `ALLOW_DEV_SAVE=1` 开启） |
 | OCR | 双引擎：PaddleOCR 主 + Tesseract.js 备；首次需联网下载 20~40 MB 模型，之后可离线 |
@@ -55,18 +55,18 @@
 ├─ 启动护理台.bat                # 双击启动：优先 node，回退 python
 ├─ css/style.css
 ├─ js/
-│  ├─ core.js  native.js  clinical.js  lab-parser.js  data-guides.js  data-presets.js  charts.js  ocr.js  app.js   ← core.js 顶部是版本号唯一来源；native.js 为 Capacitor 原生桥接与网页零回归降级
+│  ├─ core.js  native.js  brand.js  clinical.js  lab-parser.js  data-guides.js  data-presets.js  charts.js  ocr.js  app.js   ← core.js 顶部是版本号唯一来源；native.js 为原生桥接与35天排程；brand.js 为「胶友互助·微光同行」徽标与双二维码官方社群弹窗
 │  └─ modules/  today records pathway treatments briefing labs meds symptoms timeline costs files memos dates patient knowledge settings tags
-├─ android-app/                  # Capacitor 7 Android 工程（含 NativePrintPlugin.java、品牌图标、prepare-www.mjs；www/ 与 node_modules/ 已 gitignore）
-├─ .github/workflows/build-android-apk.yml  # 私有仓库 YoungChin8577/weiguang-care 云端签包工作流
+├─ android-app/                  # Capacitor 7 Android 工程（含 NativePrintPlugin.java、品牌图标与启动屏、prepare-www.mjs；www/ 与 node_modules/ 已 gitignore）
+├─ .github/workflows/build-android-apk.yml  # 私有仓库 YoungChin8577/weiguang-care 云端签包工作流（输出 ASCII 资产 WeiGuang-Care-${VER}.apk）
 ├─ dist/                         # ★ 当前 Web 交付物（发病友群用）
-│  └─ 微光同行-胶友护理台(单文件版).html     ← 构建产物，文件名固定，版本号在应用内（V2.1）
-├─ releases/                     # 历史发布版归档（V1.4–V2.1 HTML 与本地 V2.1 APK），配 README 说明版本差异；*.apk 已 gitignore
+│  └─ 微光同行-胶友护理台(单文件版).html     ← 构建产物，文件名固定，版本号在应用内（V2.2）
+├─ releases/                     # 历史发布版归档（V1.4–V2.2 HTML 与本地 V2.1/V2.2 APK），配 README 说明版本差异；*.apk 已 gitignore
 ├─ docs/产品设计文档-微光同行胶质瘤护理台.md
 ├─ tools/
 │  ├─ ocr-test/                  # OCR 准确率回归（仿真化验单 16 项）
-│  ├─ test-clinical.mjs          # 临床规则 / 解析器 / 导航引擎 / 原生提醒单测（20 项）
-│  └─ verify-e2e.py              # 端到端验收脚本（含 V2.0 / V2.1 / 原生降级全特性与缺陷回归）
+│  ├─ test-clinical.mjs          # 临床规则 / 解析器 / 导航引擎 / 原生提醒 / 品牌单测（22 项）
+│  └─ verify-e2e.py              # 端到端验收脚本（含 V2.0 / V2.1 / V2.2 全特性与多视口回归）
 ├─ backups/                      # 数据备份与本地 Android 签名密钥 android-signing/（含隐私/密钥，已 gitignore，严禁入 Git）
 └─ .workbuddy/memory/            # 项目记忆
 ```
@@ -101,12 +101,12 @@ git add -A && git commit -m "说明改动"
 
 ```bash
 # 1. 改 js/ 源码（切勿直接改 dist 里的单文件）
-# 2. 改 APP_VERSION，如 V2.1
+# 2. 改 APP_VERSION，如 V2.2
 node build.mjs && node build.mjs --check
 node tools/test-clinical.mjs
 python tools/verify-e2e.py --file
-cp "dist/微光同行-胶友护理台(单文件版).html" "releases/微光同行-胶友护理台-V2.1.html"
-git add -A && git commit -m "V2.1: ..."
+cp "dist/微光同行-胶友护理台(单文件版).html" "releases/微光同行-胶友护理台-V2.2.html"
+git add -A && git commit -m "V2.2: ..."
 git push origin main   # 自动触发私有仓库 YoungChin8577/weiguang-care 的云端 APK 签名打包
 ```
 
