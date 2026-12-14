@@ -13,8 +13,9 @@
 | `微光同行-胶友护理台-V1.10.html` | V1.10 | 2026-10-10 | 模块改名「药品管理」；「停用」与「暂停使用」合并；本页去掉打卡、新增入口。见下 |
 | `微光同行-胶友护理台-V1.11.html` | V1.11 | 2026-10-14 | 标签筛选条由「横向滑动」改为**换行显示**（超 3 行才折叠），末尾标签不再被藏起来。见下 |
 | `微光同行-胶友护理台-V2.0.html` | V2.0 | 2026-12-14 | **专病全周期重构**：底部改「病程/指南」、4 分型治疗路线、20 类症状分级处置、MRI 鉴别矩阵、问诊小抄、专病治疗追踪、15 项缺陷清零。见下 |
-| `微光同行-胶友护理台-V2.1.html` | V2.1 | 2026-12-14 | **第三阶段知识与导航引擎**：关键时间窗自动雷达、分型决策分支、资料打包勾选、交互式假性进展/坏死鉴别向导、36 词个体化禁忌速查、6 大可打卡康复护理包。见下 |
-| `dist/微光同行-胶友护理台(单文件版).html`（不在本目录） | **V2.1** | 2026-12-14 | 当前交付物 |
+| `微光同行-胶友护理台-V2.1.html` | V2.1 | 2026-12-14 | **第三阶段知识与导航引擎**：关键时间窗自动雷达、分型决策分支、资料打包勾选、交互式假性进展/坏死鉴别向导、36 词个体化禁忌速查、6 大可打卡康复护理包；同步内联 `js/native.js`（425 KB / 磁盘 521 KB）。见下 |
+| `微光同行-胶友护理台-V2.1.apk`（已 `.gitignore`） | **V2.1 (Android)** | 2026-12-14 | **Android 原生安装包**（Capacitor 7，3.20 MB）：由私有仓库 `YoungChin8577/weiguang-care` Release `android-V2.1` 签名构建；支持系统文件分享、14 天定时吃药通知、Android `PrintManager` 原生打印/存 PDF（注：GitHub Release 原始资产名去除中文后为 `-.-V2.1.apk`，下载后已重命名为本文件名） |
+| `dist/微光同行-胶友护理台(单文件版).html`（不在本目录） | **V2.1** | 2026-12-14 | 当前 Web 单文件交付物 |
 
 > **V1.5**（2026-09-23 立为基线，未单独归档）：在 V1.4 基础上含**一处功能变更** ——
 > 用药余量预警阈值由硬编码「剩 ≤ 5 天」改为可自定义（`stock.days` 为空时仍默认 5）；
@@ -218,6 +219,7 @@
 4. **6 大可打卡康复护理包 (`CARE_PACKS` + `S.careChecks`)**：
    - 依当前阶段、受累功能区与治疗状态自动前置推荐，每项支持勾选落实与百分比进度条，高频训练动作（踝泵运动、三个 30 秒起床、语言认知卡片等）支持一键去重写入患者「今日日程」。
 5. **修复与验收**：顺带修复 `pathway.js` 展开面板内 `onclick="event.stopPropagation()"` 拦截 `document` 事件委托导致清单与按钮无响应的隐患；`node tools/test-clinical.mjs`（19/19 全绿）、`verify-e2e.py --file` 与 `verify-e2e.py` 双模式全绿（0 JS error）。
+6. **Android 原生客户端与云端打包（同日增强）**：新增 `js/native.js`（共 26 个脚本）与 `android-app/`（Capacitor 7 + 自定义 `NativePrintPlugin.java`），支持系统分享/导出（含 UTF-8 BOM CSV 与图片）、14 天本地定时吃药通知（避开停用与 5+23 休药日，锁屏绝不露患者姓名）及 `PrintManager` 原生打印/保存 PDF；私有仓库 `YoungChin8577/weiguang-care` 通过 `.github/workflows/build-android-apk.yml` 自动完成构建与 `apksigner` 验签（Run `49240985214` 耗时 4m10s 通过，Release Tag `android-V2.1`）。重构收口验收：`test-clinical.mjs`（20/20 全绿）、`verify-e2e.py --file`（全绿，0 JS error）、`build.mjs --check`（425 KB）。
 
 ## 发版流程
 
@@ -225,10 +227,10 @@
 
 ```bash
 # 1. 改 js/ 源码（不要直接改 dist 里的单文件）
-# 2. 改 js/core.js 的 APP_VERSION，例如 V2.1
+# 2. 改 js/core.js 的 APP_VERSION，例如 V2.1（若同步发 Android 版，同步 android-app/android/app/build.gradle 的 versionCode/versionName）
 node build.mjs                    # 重建交付物
 node build.mjs --check            # 确认已同步
-node tools/test-clinical.mjs      # 临床规则与导航引擎单测（19项）
+node tools/test-clinical.mjs      # 临床规则、导航引擎与提醒计划单测（20项）
 python tools/verify-e2e.py --file # 端到端验收（单文件版）
 python tools/verify-e2e.py        # 端到端验收（源码版，需先 node server.js）
 cp "dist/微光同行-胶友护理台(单文件版).html" "releases/微光同行-胶友护理台-V2.1.html"   # 归档
