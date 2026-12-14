@@ -1,21 +1,15 @@
 name: Deploy Web to GitHub Pages
 
-# 默认仅手动触发（避免私有仓库或未启用 GitHub Pages 时自动跑失败）。
-# 若仓库已转为 Public 并在 Settings -> Pages 中把 Source 设为 GitHub Actions，
-# 可按需取消下方 push 注释以实现推送前端源码后自动部署：
-#
-# on:
-#   push:
-#     branches: [ main ]
-#     paths:
-#       - 'index.html'
-#       - 'css/**'
-#       - 'js/**'
-#       - 'dist/**'
-#       - '.github/workflows/deploy-pages.yml'
-#   workflow_dispatch:
-
+# 已启用 GitHub Pages 自动部署（push 推送前端资源或手动触发均可更新在线版）
 on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'index.html'
+      - 'css/**'
+      - 'js/**'
+      - 'dist/**'
+      - '.github/workflows/deploy-pages.yml'
   workflow_dispatch:
 
 permissions:

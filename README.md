@@ -2,6 +2,7 @@
 
 > **胶友互助 · 微光同行病友群工具** —— 为胶质瘤病友家庭打造的免费全周期护理管理台  
 > **当前版本**：`V2.2` ｜ **技术形态**：纯本地离线单文件 HTML + Android 原生 App（Capacitor 7）｜ **开源协议**：[`MIT License`](LICENSE)  
+> 🌐 **免安装在线版**：[https://youngchin8577.github.io/weiguang-care/](https://youngchin8577.github.io/weiguang-care/) ｜ 📱 **最新安装包下载**：[GitHub Releases](https://github.com/YoungChin8577/weiguang-care/releases/latest)  
 > 化验单拍照识别 · 智能异常提示 · 关键时间窗雷达 · 用药日程 · 症状追踪 · 花费台账 · 患者提示卡 · 数据完全留存本地
 
 > ⚕️ **医疗合规与使用边界声明**：本工具为公益性质的居家护理记录与沟通整理工具，**绝不构成医疗诊断、用药处方或治疗建议**。所有血象关注阈值、症状分诊与饮食药物禁忌提示仅作问诊参考，**一切用药减量、停药或治疗调整必须由主治医生决定**。详细说明见 [`SECURITY.md`](SECURITY.md)。
@@ -12,7 +13,7 @@
 
 ### 方式一：Android 原生 App（推荐 Android 手机日常独立使用）
 
-前往本仓库的 **GitHub Releases** 下载最新签名安装包（如 Release `android-V2.2` 下的 `WeiGuang-Care-V2.2.apk`，约 `3.59 MB`），传输到 Android 手机后点击安装即可：
+前往 [GitHub Releases 最新版本页](https://github.com/YoungChin8577/weiguang-care/releases/latest)（直达 `android-V2.2` 下的 `WeiGuang-Care-V2.2.apk`，约 `3.59 MB`），下载并传输到 Android 手机点击安装即可：
 
 - **桌面图标独立运行、数据离线持久化**：不再受浏览器误清缓存或切换浏览器导致「数据不见」困扰；已针对 **Android 15 Edge-to-Edge** 适配安全边距、强制浅色主题与关闭系统云备份（`allowBackup="false"` 防病历隐私外泄）。
 - **系统原生增强**：支持直接调用系统分享导出 JSON/CSV/图片与资料库 PDF、**35 天滚动本地定时提醒**（覆盖每日/5+23 周期及重要复查节点，锁屏绝不显示患者姓名）及系统 **打印 / 另存 PDF**（每日卡片/防走失卡/贵重物品清单/复诊小抄）。
@@ -25,10 +26,10 @@
 - 电脑端直接双击，或发送到微信/网盘用手机浏览器打开即可完全离线运行；
 - 数据保存在当前设备浏览器本地（IndexedDB），换手机或清缓存前请先「我的 → 导出全部数据(JSON)」。
 
-### 方式三：在线网页版（开启 GitHub Pages 或静态托管后）
+### 方式三：免安装在线网页版（GitHub Pages 已开启）
 
-- 若仓库已开启 **GitHub Pages**（配置方法见 [`docs/GITHUB_CONFIG.md`](docs/GITHUB_CONFIG.md) 第四节），可直接分享公开网址给病友，点击即用并可「添加到手机主屏幕」；
-- 也可将 `dist/` 中的单文件上传到任意静态托管平台（Cloudflare Pages / Vercel / 腾讯云 COS 等）。
+- 直接点击或分享 **GitHub Pages 在线版**：[https://youngchin8577.github.io/weiguang-care/](https://youngchin8577.github.io/weiguang-care/)，手机浏览器打开即用，并可「添加到主屏幕」（配置细节见 [`docs/GITHUB_CONFIG.md`](docs/GITHUB_CONFIG.md) 第四节）；
+- 也可以直接访问在线托管的单文件版本下载页或将 `dist/` 单文件部署到自己的静态托管平台（Cloudflare Pages / Vercel / 腾讯云 COS 等）。
 - **隐私零共享**：每位使用者的病历数据严格保存在其个人手机/电脑浏览器本地，服务器与托管方均不收集任何数据。
 
 ### 方式四：电脑局域网启动（适合家庭电脑共享到手机）
