@@ -7,14 +7,16 @@
   2. 单文件版与源码版行为一致
   3. 备份 JSON 能真正导入并落库、渲染出数据
 
-依赖：Python + Playwright（本机在 hermes venv 中）
+依赖：Python 3.10+ + Playwright（需先执行 pip install playwright && playwright install chromium）
 运行：
-  python tools/verify-e2e.py                 # 测源码版（需先起 server.js）
-  python tools/verify-e2e.py --file          # 测 dist 单文件版（file:// 协议）
+  python tools/verify-e2e.py                 # 测源码版（需先起 server.js），自动使用内置合成测试夹具
+  python tools/verify-e2e.py --file          # 测 dist 单文件版（file:// 协议），自动使用内置合成测试夹具
+  python tools/verify-e2e.py --file --backup backups/你的备份.json   # 使用指定 JSON 备份做真实迁移回归
 
-注意：截图输出到 backups/verify/（该目录含隐私，已被 .gitignore 排除）
+注意：临时夹具与截图输出到 backups/verify/（该目录已被 .gitignore 排除）
 """
 import argparse
+import datetime
 import json
 import re
 import sys
@@ -23,13 +25,111 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
-BACKUP = ROOT / "backups" / "微光同行备份-2026-09-23.json"
 OUT = ROOT / "backups" / "verify"
 SERVER_URL = "http://127.0.0.1:8765/"
 SINGLE_FILE = ROOT / "dist" / "微光同行-胶友护理台(单文件版).html"
 
 # 受限环境下 Chromium 需关闭自带沙箱才能启动；优先复用 Playwright 已缓存的 chromium
 _CHROME = Path.home() / "AppData/Local/ms-playwright/chromium-1234/chrome-win64/chrome.exe"
+
+
+def build_synthetic_backup(path: Path) -> Path:
+    """生成开源零配置、无任何真实隐私的 V1 格式合成测试夹具。"""
+    today = datetime.date.today()
+    day = lambda offset: (today - datetime.timedelta(days=offset)).isoformat()
+    fixture = {
+        "version": 1,
+        "initialized": True,
+        "patient": {
+            "name": "测试病友",
+            "gender": "男",
+            "birth": "1968-05-12",
+            "phone": "",
+            "diagnosis": "右额叶胶质母细胞瘤（演示）",
+            "molecular": "IDH野生，MGMT甲基化",
+            "surgeryDate": day(90),
+            "allergy": "",
+            "chronic": "",
+            "note": ""
+        },
+        "phases": [
+            {"id": "e2e_ph1", "name": "手术及住院期", "start": day(90), "end": day(75), "color": "#dc2626", "notes": "演示阶段"},
+            {"id": "e2e_ph2", "name": "放疗同步化疗期", "start": day(60), "end": day(18), "color": "#7c3aed", "notes": "演示阶段"}
+        ],
+        "labs": [],
+        "meds": [
+            {
+                "id": "e2e_m1",
+                "name": "替莫唑胺胶囊",
+                "strength": "100mg/粒",
+                "dose": "每次3粒",
+                "freq": 1,
+                "perDose": 3,
+                "doseUnit": "粒",
+                "times": ["21:00"],
+                "cycle": {"mode": "5-23", "on": 5, "off": 23, "start": day(3)},
+                "purpose": "辅助化疗",
+                "active": True,
+                "note": "演示药品",
+                "tagId": "tg-chemo",
+                "stock": {"qty": 24, "mode": "auto", "days": 5, "since": day(3)},
+                "createdAt": day(20)
+            },
+            {
+                "id": "e2e_m2",
+                "name": "左乙拉西坦片",
+                "strength": "0.5g/片",
+                "dose": "每次1片",
+                "freq": 2,
+                "perDose": 1,
+                "doseUnit": "片",
+                "times": ["08:00", "20:00"],
+                "cycle": None,
+                "purpose": "预防癫痫",
+                "active": True,
+                "note": "演示药品",
+                "tagId": "tg-anti-ep",
+                "stock": {"qty": 40, "mode": "auto", "days": 5, "since": day(5)},
+                "createdAt": day(60)
+            }
+        ],
+        "medLogs": [],
+        "symptoms": [],
+        "timeline": [
+            {
+                "id": "e2e_tl1", "type": "手术", "title": "右额叶肿瘤切除术（演示）",
+                "date": day(90), "endDate": day(75), "hospital": "示例医院", "dept": "神经外科",
+                "doctor": "", "content": "演示术后时间线记录", "phaseId": "e2e_ph1", "images": [], "ocrText": ""
+            },
+            {
+                "id": "e2e_tl2", "type": "影像(MRI/CT)", "title": "增强头颅MRI复查（演示）",
+                "date": day(14), "endDate": "", "hospital": "示例医院", "dept": "影像科",
+                "doctor": "", "content": "演示影像记录", "phaseId": "e2e_ph2", "images": [], "ocrText": ""
+            }
+        ],
+        "costs": [
+            {"id": "e2e_c1", "date": day(85), "cat": "护工费", "amount": 2400, "phaseId": "e2e_ph1", "note": "演示护工费用", "images": [], "sub": []},
+            {"id": "e2e_c2", "date": day(14), "cat": "化疗药费", "amount": 3200, "phaseId": "e2e_ph2", "note": "演示药品费用", "images": [], "sub": []}
+        ],
+        "memos": [{"id": "e2e_mm1", "date": day(1), "title": "复诊提问清单（演示）", "content": "请医生评估血象趋势", "pinned": True, "images": [], "group": "医疗"}],
+        "dates": [{"id": "e2e_dt1", "title": "下次血常规复查（演示）", "date": (today + datetime.timedelta(days=7)).isoformat(), "repeat": "none", "cycleDays": "", "note": ""}],
+        "files": [],
+        "schedule": [
+            {"id": "e2e_sc1", "icon": "💊", "time": "08:00", "title": "早间服药（演示）", "on": True},
+            {"id": "e2e_sc2", "icon": "🥗", "time": "12:00", "title": "营养午餐（演示）", "on": True}
+        ],
+        "soothing": {"title": "别慌，慢慢深呼吸", "body": "跟着节奏做几次深呼吸。", "steps": ["慢慢吸气 4 秒", "停住 1 秒", "缓缓呼气 6 秒"]},
+        "memory": {
+            "identity": {"name": "测试病友", "birth": "1968-05-12", "blood": "O型", "address": "示例街道", "diagnosis": "脑胶质瘤术后（演示）", "allergy": "", "contactName": "家属（演示）", "contactPhone": "138****0000", "note": ""},
+            "items": [{"id": "e2e_mi1", "title": "医保卡", "place": "玄关收纳盒（演示）", "note": ""}]
+        },
+        "knowledge": [],
+        "checkins": {},
+        "settings": {"bigFont": False}
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(fixture, ensure_ascii=False, indent=2), encoding="utf-8")
+    return path
 
 
 def launch_browser(p):
@@ -49,19 +149,29 @@ def mask(s):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--file", action="store_true", help="改测 dist 单文件版（file:// 协议）")
+    ap.add_argument("--backup", default=None, help="指定自定义 JSON 备份文件；省略时使用内置合成测试夹具")
     args = ap.parse_args()
 
     OUT.mkdir(parents=True, exist_ok=True)
     target = SINGLE_FILE.as_uri() if args.file else SERVER_URL
     mode = "单文件版(file://)" if args.file else "源码版(http://127.0.0.1:8765)"
 
-    if not BACKUP.exists():
-        print("!! 找不到备份文件:", BACKUP)
-        return 2
+    if args.backup:
+        backup_path = Path(args.backup)
+        if not backup_path.is_absolute():
+            backup_path = (ROOT / backup_path).resolve()
+        if not backup_path.exists():
+            print("!! 找不到指定的备份文件:", backup_path)
+            return 2
+        backup_label = str(backup_path)
+    else:
+        backup_path = build_synthetic_backup(OUT / "_e2e_fixture.json")
+        backup_label = "内置合成测试夹具 (%s)" % backup_path.name
 
-    data = json.loads(BACKUP.read_text(encoding="utf-8"))
+    data = json.loads(backup_path.read_text(encoding="utf-8"))
     exp = {
         "meds": len(data.get("meds", [])),
+        "labs": len(data.get("labs", [])),
         "timeline": len(data.get("timeline", [])),
         "costs": len(data.get("costs", [])),
         "schedule": len(data.get("schedule", [])),
@@ -79,8 +189,9 @@ def main():
     print("=" * 62)
     print("验收模式:", mode)
     print("目标:", target)
-    print("备份期望: 用药%d 时间线%d 花费%d 日程%d 患者%s"
-          % (exp["meds"], exp["timeline"], exp["costs"], exp["schedule"], mask(exp["name"])))
+    print("测试数据源:", backup_label)
+    print("备份期望: 用药%d 化验%d 时间线%d 花费%d 日程%d 患者%s"
+          % (exp["meds"], exp["labs"], exp["timeline"], exp["costs"], exp["schedule"], mask(exp["name"])))
     print("=" * 62)
 
     with sync_playwright() as p:
@@ -124,7 +235,7 @@ def main():
         try:
             with page.expect_file_chooser(timeout=6000) as fc_info:
                 page.click('[data-act="impJson"]')
-            fc_info.value.set_files(str(BACKUP))
+            fc_info.value.set_files(str(backup_path))
             page.wait_for_timeout(1200)
             check("文件选择器被正常唤起（动态 input 可用）", True)
         except Exception as e:
@@ -395,8 +506,8 @@ def main():
           location.hash = '#/today'; render();
         }""")
         page.wait_for_timeout(700)
-        check("化验数据已还原（未污染导入数据）", page.evaluate("() => S.labs.length") == 0,
-              "labs=%d" % page.evaluate("() => S.labs.length"))
+        check("化验数据已还原（未污染导入数据）", page.evaluate("() => S.labs.length") == exp["labs"],
+              "labs=%d / 期望=%d" % (page.evaluate("() => S.labs.length"), exp["labs"]))
 
         # ---- 7c. 各模块表单的下拉确实取自定义标签字典（改名前后的项目都要在） ----
         print("\n[7c] 各模块表单使用自定义标签字典")

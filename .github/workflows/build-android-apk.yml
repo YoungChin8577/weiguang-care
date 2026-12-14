@@ -3,6 +3,12 @@ name: Build Android Release APK
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - 'README.md'
+      - 'HANDOVER.md'
+      - 'LICENSE'
+      - 'SECURITY.md'
+      - 'docs/**'
   workflow_dispatch:
 
 permissions:
@@ -43,7 +49,24 @@ jobs:
           node scripts/prepare-www.mjs
           npx cap sync android
 
+      - name: Check signing secrets
+        id: sign_check
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_B64" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "Release signing secrets detected. Building signed Release APK."
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "Signing secrets are not configured; falling back to Debug APK build (see docs/GITHUB_CONFIG.md)."
+          fi
+
       - name: Decode & verify release keystore
+        if: steps.sign_check.outputs.signed == 'true'
         id: ks
         env:
           ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
@@ -55,6 +78,7 @@ jobs:
           echo "path=${RUNNER_TEMP}/weiguang-release.p12" >> "$GITHUB_OUTPUT"
 
       - name: Build signed Release APK
+        if: steps.sign_check.outputs.signed == 'true'
         working-directory: android-app/android
         env:
           KEYSTORE_FILE: ${{ steps.ks.outputs.path }}
@@ -66,9 +90,10 @@ jobs:
           ./gradlew assembleRelease --no-daemon
 
       - name: Verify APK signature & export name
+        if: steps.sign_check.outputs.signed == 'true'
         id: apk
         run: |
-          VER=$(node -e "const fs=require('fs');const m=fs.readFileSync('js/core.js','utf8').match(/APP_VERSION\s*=\s*'([^']+)'/);console.log(m?m[1]:'V2.1')")
+          VER=$(node -e "const fs=require('fs');const m=fs.readFileSync('js/core.js','utf8').match(/APP_VERSION\s*=\s*'([^']+)'/);console.log(m?m[1]:'V2.2')")
           RAW="android-app/android/app/build/outputs/apk/release/app-release.apk"
           test -f "$RAW"
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
@@ -79,14 +104,16 @@ jobs:
           echo "version=$VER" >> "$GITHUB_OUTPUT"
           echo "file=$OUT" >> "$GITHUB_OUTPUT"
 
-      - name: Upload APK Artifact
+      - name: Upload Release APK Artifact
+        if: steps.sign_check.outputs.signed == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.apk.outputs.file }}
           path: ${{ steps.apk.outputs.file }}
           if-no-files-found: error
 
-      - name: Publish APK to Private Release
+      - name: Publish APK to GitHub Release
+        if: steps.sign_check.outputs.signed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -97,3 +124,29 @@ jobs:
           else
             gh release create "$TAG" "$FILE" --title "微光同行 · 胶友护理台 ${{ steps.apk.outputs.version }} (Android APK)" --notes "自动签名构建产物，可直接安装于 Android 手机。"
           fi
+
+      - name: Build Debug APK (fallback when secrets absent)
+        if: steps.sign_check.outputs.signed != 'true'
+        working-directory: android-app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Export Debug APK name
+        if: steps.sign_check.outputs.signed != 'true'
+        id: debug_apk
+        run: |
+          VER=$(node -e "const fs=require('fs');const m=fs.readFileSync('js/core.js','utf8').match(/APP_VERSION\s*=\s*'([^']+)'/);console.log(m?m[1]:'V2.2')")
+          RAW="android-app/android/app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$RAW"
+          OUT="WeiGuang-Care-${VER}-debug.apk"
+          cp "$RAW" "$OUT"
+          echo "file=$OUT" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Debug APK Artifact
+        if: steps.sign_check.outputs.signed != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.debug_apk.outputs.file }}
+          path: ${{ steps.debug_apk.outputs.file }}
+          if-no-files-found: error

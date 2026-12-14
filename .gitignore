@@ -8,7 +8,7 @@ backups/
 server.log
 test-data/
 
-# WorkBuddy 工作区数据（记忆/会话）
+# 本地 AI/编辑器工作区数据（记忆/会话）
 .workbuddy/
 
 # 系统文件
@@ -26,3 +26,12 @@ android-app/android/local.properties
 *.p12
 *.keystore
 *.apk
+
+# 环境变量、构建临时与签名备忘（绝不入库）
+.env
+.env.*
+*.aab
+SIGNING_INFO*
+_site/
+__pycache__/
+*.pyc

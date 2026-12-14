@@ -1,7 +1,6 @@
 # 微光同行 · 胶质瘤护理台 —— 项目接管文档
 
-> 接管日期：2026-09-23 ｜ 工作区：`D:\WorkBuddy\胶友互助\06_互动工具\胶友护理台`
-> 迁入来源：`D:\Zcode\YoungChin\glioma-care`（**原目录保留，未修改**）
+> 项目基线：V2.2 ｜ 演进自早期本地原型工程
 
 ---
 
@@ -58,7 +57,7 @@
 │  ├─ core.js  native.js  brand.js  clinical.js  lab-parser.js  data-guides.js  data-presets.js  charts.js  ocr.js  app.js   ← core.js 顶部是版本号唯一来源；native.js 为原生桥接与35天排程；brand.js 为「胶友互助·微光同行」徽标与双二维码官方社群弹窗
 │  └─ modules/  today records pathway treatments briefing labs meds symptoms timeline costs files memos dates patient knowledge settings tags
 ├─ android-app/                  # Capacitor 7 Android 工程（含 NativePrintPlugin.java、品牌图标与启动屏、prepare-www.mjs；www/ 与 node_modules/ 已 gitignore）
-├─ .github/workflows/build-android-apk.yml  # 私有仓库 YoungChin8577/weiguang-care 云端签包工作流（输出 ASCII 资产 WeiGuang-Care-${VER}.apk）
+├─ .github/workflows/build-android-apk.yml  # GitHub Actions 云端签包工作流（输出 ASCII 资产 WeiGuang-Care-${VER}.apk，配置见 docs/GITHUB_CONFIG.md）
 ├─ dist/                         # ★ 当前 Web 交付物（发病友群用）
 │  └─ 微光同行-胶友护理台(单文件版).html     ← 构建产物，文件名固定，版本号在应用内（V2.2）
 ├─ releases/                     # 历史发布版归档（V1.4–V2.2 HTML 与本地 V2.1/V2.2 APK），配 README 说明版本差异；*.apk 已 gitignore
@@ -107,10 +106,10 @@ node tools/test-clinical.mjs
 python tools/verify-e2e.py --file
 cp "dist/微光同行-胶友护理台(单文件版).html" "releases/微光同行-胶友护理台-V2.2.html"
 git add -A && git commit -m "V2.2: ..."
-git push origin main   # 自动触发私有仓库 YoungChin8577/weiguang-care 的云端 APK 签名打包
+git push origin main   # 自动触发 GitHub Actions 云端 APK 签名打包（Secrets 配置见 docs/GITHUB_CONFIG.md）
 ```
 
-> ⚠️ **安全与密钥边界（必守）**：Android 签名密钥 `backups/android-signing/weiguang-release.p12` 仅保存在本地 `backups/`（已 `.gitignore`）及私有 GitHub 仓库 Secrets（`ANDROID_KEYSTORE_B64` / `KEY_ALIAS` / `KEYSTORE_PASSWORD` / `KEY_PASSWORD`）中；严禁把 `backups/`、`*.p12`、`*.apk`、`android-app/node_modules/`、`android-app/www/` 纳入 Git。后续覆盖升级安装 App 时必须保持同一份 `.p12` 签名证书。
+> ⚠️ **安全与密钥边界（必守）**：Android 签名密钥 `backups/android-signing/weiguang-release.p12` 仅保存在本地 `backups/`（已 `.gitignore`）及仓库 Secrets（`ANDROID_KEYSTORE_B64` / `KEY_ALIAS` / `KEYSTORE_PASSWORD` / `KEY_PASSWORD`，完整配置见 [`docs/GITHUB_CONFIG.md`](docs/GITHUB_CONFIG.md)）中；严禁把 `backups/`、`*.p12`、`*.apk`、`android-app/node_modules/`、`android-app/www/` 纳入 Git。后续覆盖升级安装 App 时必须保持同一份 `.p12` 签名证书。
 
 > ⚠️ **单文件版是构建产物，不是源码。** 直接编辑 `dist/` 里的 HTML 会在下次 `node build.mjs` 时被覆盖，
 > 且 `js/` 源码会与其失同步。任何修改都请改 `js/` 或 `css/`，再重建。`--check` 可随时发现漂移。
@@ -160,7 +159,7 @@ git push origin main   # 自动触发私有仓库 YoungChin8577/weiguang-care �
 微光同行-胶友护理台V1.3（增加指标检测就医提示）
 微光同行-胶友护理台-V1.4.html                        （9/10，已发病友群）
 微光同行-胶友护理台-V1.6~V2.0.html                  （9/23~12/14，全周期专病重构与缺陷清零）
-dist/微光同行-胶友护理台(单文件版).html               ← V2.1（12/14），第三阶段知识与导航引擎当前基线
+dist/微光同行-胶友护理台(单文件版).html               ← V2.2（12/14），当前交付与文档基线
 ```
 
 ⚠️ 早期还有一个**同时期但独立**的原型 `胶友互助/胶质瘤患者护理台.html`（8/21，库名 `glioma_care_v1`），
@@ -170,11 +169,11 @@ dist/微光同行-胶友护理台(单文件版).html               ← V2.1（12
 
 | 动作 | 说明 |
 |---|---|
-| 完整迁入 | `D:\Zcode\YoungChin\glioma-care` → 本工作区；排除 `node_modules`(101M) 与 `server.log` |
+| 完整迁入 | 早期原型工程 → 当前规范化工程；排除 `node_modules`(101M) 与 `server.log` |
 | **修复构建 bug** | `build.mjs` 原用 `new URL().pathname` 取路径**未解码**，在中文路径下变成 `%E8%83%B6...` 导致构建失败；改用 Node 官方 `fileURLToPath`。**这是迁到中文目录才暴露的问题** |
 | 建立基线 | git init；新增 `.gitattributes` 固定换行符规则 |
 | 新增验收脚本 | `tools/verify-e2e.py`：端到端验证渲染 + 导入 + 落库 + 版本号 + 截图 |
-| 数据保护 | 你的备份 `backups/微光同行备份-2026-09-23.json` 全程指纹未变（`8dfe5851…`） |
+| 数据保护 | 本地个人测试备份（已 `.gitignore`，全程只读校验未变更） |
 | 清理错误产出 | 移除上轮误迁的 8/21 旧原型及其文档、脚本 |
 
 ## 8.5 基线版本 V1.5（本次确立）
@@ -197,7 +196,7 @@ V1.5 的功能内容与 9/13 构建产物一致 —— 相对 V1.4 **唯一功�
 
 - 源码版（`http://127.0.0.1:8765`）与单文件版（`file://`）**均正常渲染、零 JS 错误**
 - **备份导入功能正常**：文件选择器唤起 → 覆盖确认 → 数据落库，链路完整
-- **你的备份数据完好**：33 条用药 / 6 条时间线 / 8 笔花费 / 13 条日程 / 患者档案全部一致
+- **导入数据完好**：实测备份各模块记录数与患者档案全部一致
 - 交付物与源码**字节一致**（`build.mjs --check` 通过）
 - 「我的 → 关于」正确显示 `V1.5` 与统一后的品牌名
 
