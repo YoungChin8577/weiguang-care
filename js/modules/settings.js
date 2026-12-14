@@ -38,13 +38,14 @@ function renderSettings() {
 
   html += '<div class="sec-title">数据管理（仅存本机，请定期备份）</div>';
   html += card('',
+    '<div class="tiny muted" style="padding:2px 2px 6px;line-height:1.55">💡 新版覆盖安装不会丢数据；<b>卸载重装或换手机会清空本机数据</b>，换机前请先导出 JSON。</div>' +
     '<div class="setrow" data-act="expJson"><span class="ic">📤</span><div class="bd"><div class="tt">导出全部数据（JSON · 含照片）</div><div class="sub">' + esc(bkDesc) + '</div></div><span class="ar">›</span></div>' +
     '<div class="setrow" data-act="expJsonLite"><span class="ic">📤</span><div class="bd"><div class="tt">导出轻量备份（JSON · 不含照片）</div><div class="sub">体积小，适合每周高频存微信收藏；同机恢复可保留原照片</div></div><span class="ar">›</span></div>' +
-    '<div class="setrow" data-act="impJson"><span class="ic">📥</span><div class="bd"><div class="tt">导入备份（JSON）</div><div class="sub">兼容 V1.x 与 V2.0 备份，覆盖前自动确认并无损迁移</div></div><span class="ar">›</span></div>' +
+    '<div class="setrow" data-act="impJson"><span class="ic">📥</span><div class="bd"><div class="tt">导入备份（JSON）</div><div class="sub">兼容 V1.x 与 V2.x 备份，覆盖前自动确认并无损迁移</div></div><span class="ar">›</span></div>' +
     '<div class="setrow" data-act="snapNew"><span class="ic">🗄️</span><div class="bd"><div class="tt">存档快照</div><div class="sub">在本机创建/恢复/下载重大节点存档点</div></div><span class="ar">›</span></div>' +
     '<div class="setrow" data-act="labCsv2"><span class="ic">🩸</span><div class="bd"><div class="tt">导出检查记录 CSV</div><div class="sub">含 UTF-8 BOM，Excel 双击不乱码</div></div><span class="ar">›</span></div>' +
     '<div class="setrow" data-act="costCsv2"><span class="ic">💰</span><div class="bd"><div class="tt">导出花费台账 CSV</div><div class="sub">Excel 可打开，含分类与明细合计</div></div><span class="ar">›</span></div>' +
-    '<div class="setrow" data-act="loadSample"><span class="ic">🧪</span><div class="bd"><div class="tt">载入 V2.0 示例数据</div><div class="sub">陈建国先生家的完整演示病程（会并入当前数据，之后可清空）</div></div><span class="ar">›</span></div>' +
+    '<div class="setrow" data-act="loadSample"><span class="ic">🧪</span><div class="bd"><div class="tt">载入 ' + esc(APP_VERSION) + ' 示例数据</div><div class="sub">陈建国先生家的完整演示病程（会并入当前数据，体验后可清空）</div></div><span class="ar">›</span></div>' +
     '<div class="setrow" data-act="wipeAll"><span class="ic">🗑️</span><div class="bd"><div class="tt" style="color:var(--danger)">清空全部数据</div><div class="sub">不可恢复，请先导出备份</div></div><span class="ar">›</span></div>');
 
   html += '<div class="sec-title">显示</div>';
@@ -54,17 +55,25 @@ function renderSettings() {
   if (typeof isNativeApp === 'function' && isNativeApp()) {
     html += '<div class="sec-title">手机提醒与原生适配（Android App）</div>';
     html += card('',
-      '<label class="fldswitch" style="margin:0 0 8px"><span style="font-size:.96rem;font-weight:600">🔔 每日 / 周期吃药准点通知提醒</span><input type="checkbox" class="sw" data-act="medNotifyToggle" ' + (S.settings.medNotify ? 'checked' : '') + '></label>' +
-      '<div class="tiny muted" style="margin-bottom:8px;line-height:1.55">自动按在用药品时刻排程 14 天通知（5+23 休药期与停用药品不打扰）；为保护隐私，锁屏仅显示药名与剂量，不出现患者姓名。</div>' +
-      '<div class="rowgap"><button class="btn ghost mini" data-act="medNotifySync">🔄 立即刷新提醒排程</button>' +
-      '<button class="btn plain mini" data-act="medNotifyTest">🔔 发送测试通知</button></div>');
+      '<label class="fldswitch" style="margin:0 0 8px"><span style="font-size:.96rem;font-weight:600">🔔 每日 / 周期吃药与复查准点通知</span><input type="checkbox" class="sw" data-act="medNotifyToggle" ' + (S.settings.medNotify ? 'checked' : '') + '></label>' +
+      '<div class="tiny muted" style="margin-bottom:8px;line-height:1.55">自动按在用药品时刻与重要日期节点滚动排程 35 天通知（5+23 休药期与停用药品不打扰）；为保护隐私，锁屏仅显示药名或节点，绝不出现患者姓名。</div>' +
+      '<div class="rowgap"><button class="btn ghost mini" data-act="medNotifySync">🔄 刷新 35 天排程</button>' +
+      '<button class="btn plain mini" data-act="medNotifyTest">🔔 测试通知</button>' +
+      '<button class="btn plain mini" data-act="medExactAlarm">⏱ 精确闹钟权限</button></div>');
   }
 
-  html += '<div class="sec-title">关于</div>';
+  const brandStar = typeof BRAND_STAR_SVG === 'function' ? BRAND_STAR_SVG(38) : '<span style="font-size:2rem">🌟</span>';
+  const brandTagline = typeof BRAND_META !== 'undefined' ? BRAND_META.tagline : '病友家庭共建 · 永久免费 · 零广告 · 数据纯本地';
+  html += '<div class="sec-title">关于与病友社群</div>';
   html += card('',
-    '<div style="text-align:center;padding:6px 0 10px"><div style="font-size:2.1rem">🌟</div><b style="font-size:1.05rem">' + esc(APP_NAME) + '</b>' +
-    '<div class="tiny muted" style="margin-top:4px">' + esc(APP_VERSION) + ' · <span class="chip amber" style="font-size:.7rem">' + esc(APP_BRAND) + '</span></div></div>' +
-    '<div class="setrow" data-act="showHelp"><span class="ic">📖</span><div class="bd"><div class="tt">使用指南（3分钟上手）</div><div class="sub">V2.0 治疗路线、专病追踪、问诊小抄与数据说明</div></div><span class="ar">›</span></div>' +
+    '<div class="brand-card">' +
+      '<div class="rowgap" style="align-items:center;gap:10px">' + brandStar +
+      '<div><div style="font-size:1.04rem;font-weight:800">' + esc(APP_NAME) + ' <span class="chip amber" style="font-size:.7rem;vertical-align:1px">' + esc(APP_VERSION) + '</span></div>' +
+      '<div class="tiny" style="color:var(--primary-dark);font-weight:700;margin-top:2px">✦ ' + esc(APP_BRAND) + '（病友群公益出品）</div></div></div>' +
+      '<div class="tiny muted" style="margin-top:7px">' + esc(brandTagline) + '</div>' +
+    '</div>' +
+    '<div class="setrow" data-act="showCommunity"><span class="ic">💛</span><div class="bd"><div class="tt">关注「胶友互助 · 微光同行」官方社群与分享</div><div class="sub">微信公众号「胶友互助」· 小红书「只道寻常」· 一键免费分享给病友</div></div><span class="ar">›</span></div>' +
+    '<div class="setrow" data-act="showHelp"><span class="ic">📖</span><div class="bd"><div class="tt">使用指南（3分钟上手）</div><div class="sub">' + esc(APP_VERSION) + ' 治疗路线、专病追踪、问诊小抄与数据说明</div></div><span class="ar">›</span></div>' +
     '<div class="setrow" data-act="showDisclaimer"><span class="ic">⚖️</span><div class="bd"><div class="tt">隐私与免责声明</div><div class="sub">数据仅存本机；不构成医疗建议</div></div><span class="ar">›</span></div>');
   return html;
 }
@@ -192,6 +201,7 @@ Actions.medNotifyToggle = async el => {
 };
 Actions.medNotifySync = () => { if (typeof syncMedNotifications === 'function') syncMedNotifications(false); };
 Actions.medNotifyTest = () => { if (typeof testMedNotification === 'function') testMedNotification(); };
+Actions.medExactAlarm = () => { if (typeof requestExactAlarmSetting === 'function') requestExactAlarmSetting(); };
 
 function expJson(lite) {
   S.settings = S.settings || {};
@@ -261,6 +271,7 @@ Actions.impJson = () => {
         confirmSheet('导入将<b>覆盖</b>当前全部数据（' + new Date(data.createdAt || Date.now()).toLocaleString() + ' 的备份，含 ' + (data.labs || []).length + ' 条检查等）。确定继续？' + tipLite, () => {
           const kept = hasOmitted ? preserveLocalMediaOnLiteImport(data, S) : 0;
           S = migrateV1ToV2(data);
+          S.settings.isSample = false;
           ensureDefaults();
           saveNow(); render();
           toast(kept ? ('导入成功 ✓（保留本机原有 ' + kept + ' 个附件）') : '导入成功并已兼容升级 ✓');
@@ -323,7 +334,7 @@ Actions.labCsv2 = () => Actions.labCsv();
 Actions.costCsv2 = () => Actions.costCsv();
 
 Actions.loadSample = () => {
-  confirmSheet('载入 V2.0 示例数据（陈建国先生家的完整演示病程）到当前数据中？示例数据用于了解功能，之后可清空。', () => {
+  confirmSheet('载入 ' + esc(APP_VERSION) + ' 示例数据（陈建国先生家的完整演示病程）到当前数据中？示例数据用于了解功能，体验后可在首页或「我的」一键清空。', () => {
     const sd = sampleData();
     ['phases', 'labs', 'meds', 'medLogs', 'symptoms', 'timeline', 'costs', 'memos', 'dates'].forEach(k => { S[k] = (S[k] || []).concat(sd[k]); });
     if (!S.patient.name) S.patient = sd.patient;
@@ -331,14 +342,17 @@ Actions.loadSample = () => {
       S.treatments = sd.treatments;
     }
     if (!S.memory.items.length) S.memory = sd.memory;
+    S.settings = S.settings || {};
+    S.settings.isSample = true;
     S.initialized = true;
-    save(); closeModal(); render(); toast('V2.0 示例数据已载入');
+    save(); closeModal(); render(); toast(APP_VERSION + ' 示例数据已载入');
   }, '载入', false);
 };
 Actions.wipeAll = () => {
   confirmSheet('⚠️ 将清空全部数据且不可恢复！确定前请确认已导出备份。', () => {
     confirmSheet('再次确认：真的要清空全部数据吗？', () => {
       S = defaultState();
+      S.settings.isSample = false;
       ensureDefaults(); saveNow(); render(); toast('已清空');
     }, '全部清空');
   }, '继续', true);

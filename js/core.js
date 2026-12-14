@@ -6,9 +6,9 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 /* ---------- 版本与品牌（唯一版本源，发版时只改这里） ---------- */
-const APP_VERSION = 'V2.1';
+const APP_VERSION = 'V2.2';
 const APP_NAME = '微光同行 · 胶友护理台';
-const APP_BRAND = '胶友互助 · 微光同行病友群工具';
+const APP_BRAND = '胶友互助 · 微光同行';
 
 /* ---------- 日期工具 ---------- */
 const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
@@ -73,7 +73,7 @@ function defaultState() {
     treatments: emptyTreatments(),
     phases: [], labs: [], meds: [], medLogs: [], symptoms: [], timeline: [], costs: [], memos: [], dates: [], files: [],
     schedule: [], soothing: [], memory: { identity: {}, items: [] }, knowledge: { custom: [] },
-    checkins: {}, pathwayChecks: {}, careChecks: {}, settings: { bigFont: false, lastBackupAt: 0, medNotify: false }
+    checkins: {}, pathwayChecks: {}, careChecks: {}, settings: { bigFont: false, lastBackupAt: 0, medNotify: false, isSample: false }
   };
 }
 
@@ -243,11 +243,15 @@ function render(opts) {
   }
   _lastRenderedView = viewKey;
 
+  const tb = $('#topbar');
+  if (tb) tb.classList.toggle('is-sub', current.view !== 'today');
+  const tl = $('#topLogo');
+  if (tl && !tl.firstChild && typeof BRAND_STAR_SVG === 'function') tl.innerHTML = BRAND_STAR_SVG(24);
   $('#topTitle').textContent = r.title || '微光同行护理台';
   const bk = $('#topBack');
   if (r.back) { bk.classList.add('show'); } else { bk.classList.remove('show'); }
   $$('#tabbar .tab').forEach(el => el.classList.toggle('on', el.dataset.view === (r.tab || 'today')));
-  const footer = '<footer class="foot"><b>胶友互助 · 微光同行病友群工具</b><br>数据仅保存在本机 · 内容不构成医疗建议 · 请务必遵从主治医生意见</footer>';
+  const footer = '<footer class="foot"><b class="foot-brand" data-act="showCommunity">✦ 胶友互助 · 微光同行 · 永久免费病友公益工具</b><br>数据仅保存在本机 · 内容不构成医疗建议 · 请务必遵从主治医生意见</footer>';
   const main = $('#main');
   main.innerHTML = r.render(current.params || {}) + footer;
   try { enhanceChipBars(); } catch (e) { console.error(e); }

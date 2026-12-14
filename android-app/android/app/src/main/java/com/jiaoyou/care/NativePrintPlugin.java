@@ -18,6 +18,22 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 public class NativePrintPlugin extends Plugin {
     private WebView pendingPrintWebView;
 
+    private void destroyPendingWebView() {
+        if (pendingPrintWebView != null) {
+            try {
+                pendingPrintWebView.stopLoading();
+                pendingPrintWebView.destroy();
+            } catch (Exception ignored) { }
+            pendingPrintWebView = null;
+        }
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        destroyPendingWebView();
+        super.handleOnDestroy();
+    }
+
     @PluginMethod
     public void printHtml(final PluginCall call) {
         final String html = call.getString("html");
@@ -33,6 +49,7 @@ public class NativePrintPlugin extends Plugin {
 
         getActivity().runOnUiThread(() -> {
             try {
+                destroyPendingWebView();
                 WebView webView = new WebView(getContext());
                 WebSettings settings = webView.getSettings();
                 settings.setJavaScriptEnabled(false);
@@ -57,8 +74,6 @@ public class NativePrintPlugin extends Plugin {
                             }
                         } catch (Exception ex) {
                             call.reject("Print failed: " + ex.getMessage());
-                        } finally {
-                            pendingPrintWebView = null;
                         }
                     }
                 });
@@ -66,7 +81,7 @@ public class NativePrintPlugin extends Plugin {
                 pendingPrintWebView = webView;
                 webView.loadDataWithBaseURL("https://localhost/", html, "text/html", "UTF-8", null);
             } catch (Exception e) {
-                pendingPrintWebView = null;
+                destroyPendingWebView();
                 call.reject("WebView init failed: " + e.getMessage());
             }
         });

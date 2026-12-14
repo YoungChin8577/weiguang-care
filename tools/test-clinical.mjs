@@ -9,7 +9,7 @@ const ctx = {
   assert
 };
 vm.createContext(ctx);
-for (const f of ['js/core.js', 'js/native.js', 'js/clinical.js', 'js/lab-parser.js', 'js/data-guides.js', 'js/data-presets.js', 'js/modules/meds.js']) {
+for (const f of ['js/core.js', 'js/native.js', 'js/brand.js', 'js/clinical.js', 'js/lab-parser.js', 'js/data-guides.js', 'js/data-presets.js', 'js/modules/meds.js']) {
   vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { filename: f });
 }
 
@@ -21,7 +21,7 @@ const api = vm.runInContext(`({
   parseLabText, fixDecimal, tmzGuidance, chmoResponseHtml, analyzeLab,
   activeHealthAlerts, analyzeSymptom, medInteractionAlerts, estimateStockDays,
   computeClinicalWindows, scoreMriDiff, matchPersonalTaboos, TABOO_QUERY_DB, CARE_PACKS,
-  isNativeApp, buildMedNotificationPlan
+  isNativeApp, buildMedNotificationPlan, buildDateNotificationPlan, BRAND_META, brandPrintHeader
 })`, ctx);
 
 let passed = 0, failed = 0;
@@ -197,7 +197,7 @@ test('computeClinicalWindows：术后基线/放疗窗/假进展/坏死/TMZ谷底
   s1.patient.profile.subtype = 'gbm';
   let w1 = api.computeClinicalWindows(s1, t);
   assert.ok(w1.some(w => w.id === 'postop_baseline_mri' && w.level === 'danger'));
-  assert.ok(w1.some(w => w.id === 'golden_rehab'));
+  assert.ok(w1.some(w => w.id === 'golden_rehab' && w.kbTab === 'care'));
 
   s1.patient.surgeryDate = api.addDays(t, -25);
   w1 = api.computeClinicalWindows(s1, t);
@@ -259,8 +259,8 @@ test('matchPersonalTaboos & 词库/护理包结构完整性', () => {
   assert.ok(hitIds.includes('tb_fishoil'));
 });
 
-console.log('== 7. Android 原生吃药提醒排程引擎 (native.js) ==');
-test('buildMedNotificationPlan：跳过停用/休药期、按5+23仅排服药日、绝不泄露姓名', () => {
+console.log('== 7. Android 原生提醒排程与公益品牌模块 (native.js / brand.js) ==');
+test('buildMedNotificationPlan：默认35天跨5+23完整周期并精准命中第2周期首日、绝不泄露姓名', () => {
   assert.equal(api.isNativeApp(), false);
   const st = api.defaultState();
   st.patient.name = '陈建国';
@@ -271,18 +271,40 @@ test('buildMedNotificationPlan：跳过停用/休药期、按5+23仅排服药日
     { id: 'm_tmz', name: '替莫唑胺胶囊', dose: '每次3粒', purpose: '辅助化疗', active: true, times: ['21:00'], cycle: { mode: '5-23', on: 5, off: 23, start: t } },
     { id: 'm_off', name: '停用测试药', dose: '1片', active: false, times: ['12:00'], cycle: null }
   ];
-  const plan = api.buildMedNotificationPlan(meds, t, 14, '07:00');
-  const daily = plan.filter(x => x.medId === 'm_daily');
-  const tmz = plan.filter(x => x.medId === 'm_tmz');
-  const off = plan.filter(x => x.medId === 'm_off');
-  assert.equal(daily.length, 2);
-  assert.equal(daily[0].kind, 'daily');
-  assert.equal(tmz.length, 5); // 14天窗口中仅第1~5天为服药期，第6~14休药期不打扰
-  assert.equal(tmz[4].date, api.addDays(t, 4));
-  assert.equal(off.length, 0);
-  const ids = new Set(plan.map(x => x.id));
-  assert.equal(ids.size, plan.length);
-  assert.ok(plan.every(x => x.id >= 100000 && !x.title.includes('陈建国') && !x.body.includes('陈建国')));
+  const plan14 = api.buildMedNotificationPlan(meds, t, 14, '07:00');
+  assert.equal(plan14.filter(x => x.medId === 'm_daily').length, 2);
+  assert.equal(plan14.filter(x => x.medId === 'm_tmz').length, 5);
+  assert.equal(plan14.filter(x => x.medId === 'm_off').length, 0);
+
+  const plan35 = api.buildMedNotificationPlan(meds, t, undefined, '07:00');
+  const tmz35 = plan35.filter(x => x.medId === 'm_tmz');
+  assert.equal(tmz35.length, 10);
+  assert.equal(tmz35[5].date, api.addDays(t, 28));
+  const ids = new Set(plan35.map(x => x.id));
+  assert.equal(ids.size, plan35.length);
+  assert.ok(plan35.every(x => x.id >= 100000 && !x.title.includes('陈建国') && !x.body.includes('陈建国')));
+});
+
+test('buildDateNotificationPlan：重要复查节点35天前夕/当天提醒且患者姓名脱敏', () => {
+  const st = api.defaultState();
+  st.patient.name = '陈建国';
+  api.setS(st);
+  const t = '2026-12-14';
+  const dates = [
+    { id: 'd1', title: '陈建国增强MRI复查', date: '2026-12-20', repeat: 'none', note: '陈建国带术后72h光盘' },
+    { id: 'd2', title: '远期节点', date: '2027-03-01', repeat: 'none', note: '' }
+  ];
+  const dplan = api.buildDateNotificationPlan(dates, t, 35, '08:00');
+  assert.equal(dplan.length, 2);
+  assert.ok(dplan.every(x => x.id >= 1000000000 && !x.title.includes('陈建国') && !x.body.includes('陈建国')));
+});
+
+test('BRAND_META 与打印品牌眉标完整性', () => {
+  assert.equal(api.BRAND_META.wxName, '胶友互助');
+  assert.equal(api.BRAND_META.xhsName, '只道寻常');
+  assert.equal(api.BRAND_META.xhsId, '95648923769');
+  const hdr = api.brandPrintHeader('复诊小抄');
+  assert.ok(hdr.includes('胶友互助') && hdr.includes('微光同行') && hdr.includes('复诊小抄'));
 });
 
 if (failed > 0) {

@@ -693,10 +693,10 @@ def main():
         page.evaluate("() => { S.memory.items = S.memory.items.filter(x => x.id !== '__v2secret'); saveNow(); }")
 
         # ---- 11. V2.1 知识与导航引擎真机验收 ----
-        print("\n[11] V2.1 知识与导航引擎（时间窗 / 资料勾选 / 鉴别向导 / 禁忌 / 康复包）")
+        print("\n[11] V2.1/V2.2 知识与导航引擎（时间窗 / 资料勾选 / 鉴别向导 / 禁忌 / 康复包）")
         page.click('[data-act="tab"][data-view="settings"]')
         page.wait_for_timeout(500)
-        check("「我的」页版本号已升级为 V2.1", "V2.1" in page.inner_text("main"))
+        check("「我的」页版本号已升级为 V2.2", "V2.2" in page.inner_text("main"))
 
         # 准备可控病程现场以触发时间窗雷达、个人化禁忌与现阶段康复包（结束后还原）
         page.evaluate("""() => {
@@ -794,6 +794,97 @@ def main():
         check("Web 端「我的」页不误显 Android 原生提醒设置卡", "Android App" not in page.inner_text("main"))
         page.evaluate("() => { window.print = () => {}; Actions.brPrint(); }")
         check("Web 端 brPrint 通过 doPrint 正常渲染 #printArea", "复诊问诊小抄" in page.inner_text("#printArea"))
+
+        # ---- 13. V2.2 审查修复、UI 多端适配与「胶友互助·微光同行」品牌窗口验收 ----
+        print("\n[13] V2.2 审查修复、UI 适配与统一官方社群窗口")
+        page.evaluate("""() => {
+          window.__v22bak = {
+            sx: S.patient.surgeryDate,
+            rt: JSON.parse(JSON.stringify(S.treatments.rt || {})),
+            tl: JSON.parse(JSON.stringify(S.timeline || [])),
+            ph: JSON.parse(JSON.stringify(S.phases || [])),
+            sched: JSON.parse(JSON.stringify(S.schedule || [])),
+            ck: JSON.parse(JSON.stringify(S.checkins || {})),
+            costs: JSON.parse(JSON.stringify(S.costs || []))
+          };
+          const t = todayStr();
+          S.patient.surgeryDate = addDays(t, -25);
+          S.treatments.rt.enabled = false; S.treatments.rt.doneFractions = 0; S.treatments.rt.startDate = '';
+          S.timeline = []; S.phases = [];
+          location.hash = '#/today'; render();
+        }""")
+        page.wait_for_timeout(500)
+        page.click('[data-act="pwRadarGo"][data-view="pathway"]')
+        page.wait_for_timeout(600)
+        check("首页点击放疗窗雷达卡真实跳转治疗路线页（修复 P0 死链）", "规范化治疗路线" in page.inner_text("#topTitle") and page.evaluate("() => PW.openStage === 'rt_prep'"))
+
+        page.click('[data-act="pwRadarGo"][data-view="knowledge"]')
+        page.wait_for_timeout(500)
+        check("治疗路线页点击黄金康复卡跳转指南并切入护理禁忌 Tab", "指南" in page.inner_text("#topTitle") and page.evaluate("() => KBQ.tab === 'care'"))
+        page.click('[data-act="tab"][data-view="today"]')
+        page.wait_for_timeout(400)
+
+        # 放疗启用开关默认开启 & 日程停用计数不溢出
+        page.evaluate("() => { S.treatments.rt.enabled = false; Actions.rtEdit(); }")
+        page.wait_for_timeout(300)
+        check("「启用放疗追踪」表单开关默认勾选", page.evaluate("() => !!document.querySelector('#fform [name=\"enabled\"]').checked"))
+        page.evaluate("""() => {
+          closeModal();
+          const t = todayStr();
+          S.schedule = [
+            { id: 'sc_a', icon: '📌', time: '08:00', title: '测试日程A', on: true },
+            { id: 'sc_b', icon: '📌', time: '09:00', title: '测试日程B', on: true },
+            { id: 'sc_c', icon: '📌', time: '10:00', title: '测试日程C', on: false }
+          ];
+          S.checkins[t] = { sc_a: true, sc_b: true, sc_c: true };
+          go('today');
+        }""")
+        page.wait_for_timeout(400)
+        sched_hdr = page.locator("#main .card-h", has_text="今日日程").inner_text()
+        m_sc = re.search(r"(\d+)/(\d+)\s*完成", sched_hdr)
+        check("停用已打卡日程后首页完成计数不溢出", bool(m_sc) and int(m_sc.group(1)) <= int(m_sc.group(2)), sched_hdr)
+
+        # 官方统一品牌窗口与 QR 码实测
+        page.click(".top-label")
+        page.wait_for_timeout(450)
+        cm_txt = page.inner_text("#modal-root")
+        qr_info = page.evaluate("""() => [...document.querySelectorAll('#modal-root .qr-img')].map(img => ({
+          ok: img.complete && img.naturalWidth >= 100, w: img.naturalWidth, h: img.naturalHeight
+        }))""")
+        check("统一品牌窗口完整展示公众号「胶友互助」与小红书「只道寻常(95648923769)」",
+              "胶友互助" in cm_txt and "只道寻常" in cm_txt and "95648923769" in cm_txt
+              and len(qr_info) == 2 and all(q["ok"] for q in qr_info), str(qr_info))
+        page.evaluate("() => closeModal()")
+        page.wait_for_timeout(300)
+
+        # 360px + 大字模式关键回归：二级页顶栏不截断 + 子费用表格不溢出
+        page.set_viewport_size({"width": 360, "height": 740})
+        page.evaluate("""() => {
+          S.settings.bigFont = true; document.documentElement.classList.add('big');
+          go('timeline');
+        }""")
+        page.wait_for_timeout(300)
+        top_fit = page.evaluate("() => { const t = document.getElementById('topTitle'); return document.getElementById('topbar').classList.contains('is-sub') && t.scrollWidth <= t.clientWidth + 1; }")
+        check("360px 大字模式下二级页「诊疗与MRI时间线」顶栏标题无截断", top_fit)
+
+        page.evaluate("""() => {
+          if (!S.costs.length) S.costs.push({ id: '__c1', date: todayStr(), cat: '治疗费', amount: 100, note: 'test', sub: [] });
+          S.costs[0].sub = [{ id: 's1', date: todayStr(), cat: '护工费', label: '夜班陪护', amount: 1500, note: '' }];
+          costDetailSheet(S.costs[0].id);
+        }""")
+        page.wait_for_timeout(300)
+        sub_fit = page.evaluate("() => { const sh = document.querySelector('.sheet'); return !!sh && sh.scrollWidth <= sh.clientWidth + 2; }")
+        check("360px 大字模式下花费子费用 5 列表格不溢出弹窗", sub_fit)
+
+        page.set_viewport_size({"width": 430, "height": 920})
+        page.evaluate("""() => {
+          closeModal();
+          S.settings.bigFont = false; document.documentElement.classList.remove('big');
+          const b = window.__v22bak;
+          S.patient.surgeryDate = b.sx; S.treatments.rt = b.rt; S.timeline = b.tl; S.phases = b.ph;
+          S.schedule = b.sched; S.checkins = b.ck; S.costs = b.costs;
+          saveNow(); render();
+        }""")
 
         browser.close()
 

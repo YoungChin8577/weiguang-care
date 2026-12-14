@@ -83,14 +83,14 @@ function labDetailSheet(id) {
   const custom = Object.keys(items).filter(k => k.startsWith('custom:'));
   const refKeys = Object.keys(items).filter(k => !k.startsWith('custom:'));
   if (refKeys.length) {
-    body += '<table class="tb"><tr><th>项目</th><th>数值</th><th>参考</th><th>状态</th></tr>' +
+    body += '<div class="tb-wrap"><table class="tb"><tr><th>项目</th><th>数值</th><th>参考</th><th>状态</th></tr>' +
       refKeys.map(k => {
         const st = statusOf(k, items[k]);
         return '<tr><td>' + esc(REF[k] ? REF[k].name : k) + '</td><td class="num">' + items[k] + (REF[k] ? ' <span class="tiny muted">' + REF[k].unit + '</span>' : '') + '</td>' +
           '<td class="tiny muted">' + ((st && st.ref) ? st.ref : '-') + '</td><td class="st-' + (st ? st.level : 'ok') + '">' + (st && st.text ? st.text : '正常') + '</td></tr>';
-      }).join('') + '</table>';
+      }).join('') + '</table></div>';
   }
-  if (custom.length) body += '<table class="tb" style="margin-top:6px">' + custom.map(k => '<tr><td>' + esc(k.slice(7)) + '</td><td class="num">' + items[k] + '</td><td colspan="2" class="tiny muted">自定义</td></tr>').join('') + '</table>';
+  if (custom.length) body += '<div class="tb-wrap" style="margin-top:6px"><table class="tb">' + custom.map(k => '<tr><td>' + esc(k.slice(7)) + '</td><td class="num">' + items[k] + '</td><td colspan="2" class="tiny muted">自定义</td></tr>').join('') + '</table></div>';
   if (an.tmz) {
     const tmzCls = an.tmz.level === 'danger' ? 'danger' : an.tmz.level === 'warn' ? 'warn' : 'tmz';
     body += '<div class="alert ' + tmzCls + '" style="margin-top:10px"><span class="em">💊</span><div><b>替莫唑胺血象参考：' + esc(an.tmz.cond) + '</b>' + esc(an.tmz.dose) + '<br><span class="tiny">' + esc(an.tmz.note) + '</span></div></div>';
@@ -233,8 +233,8 @@ const ocrTmp = { imgs: [], text: '' };
 Actions.labOcr = () => {
   ocrTmp.imgs = []; ocrTmp.text = '';
   openSheet('<div class="sheet-head"><b>拍照 / 粘贴识别化验单</b><button type="button" class="xbtn" data-act="modalClose">✕</button></div><div class="pad">' +
-    '<div class="rowgap"><button class="btn" type="button" data-act="ocrCam">📷 拍照</button><button class="btn ghost" type="button" data-act="ocrPick">🖼 从相册选</button><button class="btn plain" type="button" data-act="ocrPasteMode">📋 粘贴微信/相册文字</button></div>' +
-    '<p class="tiny muted" style="margin:6px 0 0">提示：手机若处于离线或模型下载较慢，推荐用手机相册自带识字或微信长按提取化验单文字后点「粘贴文字」，零等待秒填表。</p>' +
+    '<div class="rowgap"><button class="btn" type="button" data-act="ocrPasteMode">📋 粘贴微信/相册文字（最快）</button><button class="btn ghost" type="button" data-act="ocrCam">📷 拍照</button><button class="btn ghost" type="button" data-act="ocrPick">🖼 从相册选</button></div>' +
+    '<p class="tiny muted" style="margin:6px 0 0">推荐优先用微信长按或手机相册提取化验单文字后点「粘贴微信/相册文字」，零等待秒填表；照片识别首次需联网加载模型。</p>' +
     '<div id="ocrPrev" class="strip" style="margin-top:10px"></div>' +
     '<div id="ocrProg" class="small muted" style="margin-top:8px"></div>' +
     '<div id="ocrTextWrap" style="display:none;margin-top:10px"><textarea id="ocrText" rows="9" class="inp" style="font-size:.84rem" placeholder="识别或粘贴的化验单文字在此，可手动修改"></textarea>' +

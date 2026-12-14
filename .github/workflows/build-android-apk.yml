@@ -74,7 +74,7 @@ jobs:
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
           echo "Using apksigner: $APKSIGNER"
           "$APKSIGNER" verify --verbose "$RAW"
-          OUT="微光同行-胶友护理台-${VER}.apk"
+          OUT="WeiGuang-Care-${VER}.apk"
           cp "$RAW" "$OUT"
           echo "version=$VER" >> "$GITHUB_OUTPUT"
           echo "file=$OUT" >> "$GITHUB_OUTPUT"

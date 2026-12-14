@@ -52,7 +52,7 @@ Actions.fileDetail = el => {
     (x.note ? '<tr><th>备注</th><td>' + esc(x.note) + '</td></tr>' : '') + '</table>';
   (x.images || []).forEach((u, i) => {
     if (typeof u === 'string' && u.startsWith('data:image')) body += '<div style="margin-top:10px"><img src="' + u + '" style="width:100%;border-radius:12px;border:1px solid var(--line);cursor:pointer" data-act="lb" data-s="fd' + x.id + '" data-i="' + i + '"></div>';
-    else body += '<div class="rowgap" style="margin-top:10px"><a class="btn ghost" href="' + u + '" download="' + esc(x.name) + '-' + (i + 1) + '.pdf">⬇️ 打开/下载文件 ' + (i + 1) + '</a></div>';
+    else body += '<div class="rowgap" style="margin-top:10px"><button type="button" class="btn ghost" data-act="fileDl" data-id="' + x.id + '" data-i="' + i + '">⬇️ 打开/下载文件 ' + (i + 1) + '</button></div>';
   });
   stripMap['fd' + x.id] = x.images || [];
   body += '<div class="rowgap" style="margin-top:12px">' +
@@ -61,6 +61,22 @@ Actions.fileDetail = el => {
     '<button class="btn plain" data-act="fileDel" data-id="' + x.id + '">删除</button></div>' +
     '<div id="fileOcrOut" style="margin-top:10px"></div>';
   openSheet('<div class="sheet-head"><b>' + esc(x.name) + '</b><button type="button" class="xbtn" data-act="modalClose">✕</button></div><div class="pad">' + body + '</div>');
+};
+Actions.fileDl = async el => {
+  const x = byId(S.files, el.dataset.id);
+  const u = x && (x.images || [])[+el.dataset.i];
+  if (!u) return;
+  const m = /^data:([^;]+);/.exec(u);
+  const ext = m && m[1] === 'application/pdf' ? 'pdf' : ((m && m[1].split('/')[1]) || 'bin').replace(/[^a-z0-9]/gi, '');
+  const fname = (x.name || '资料') + '-' + ((+el.dataset.i) + 1) + '.' + ext;
+  if (typeof isNativeApp === 'function' && isNativeApp() && typeof nativeShareDataUrl === 'function') {
+    await nativeShareDataUrl(fname, u);
+    return;
+  }
+  const a = document.createElement('a');
+  a.href = u; a.download = fname;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => a.remove(), 1000);
 };
 Actions.fileOcr = el => {
   const x = byId(S.files, el.dataset.id);

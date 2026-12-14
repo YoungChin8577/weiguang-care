@@ -1,6 +1,6 @@
 {
   "name": "weiguang-care-android",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "description": "微光同行 · 胶友护理台 Android 打包壳工程（Capacitor 7）",
   "scripts": {

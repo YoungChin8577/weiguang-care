@@ -20,7 +20,7 @@
   --radius:16px; --shadow:0 1px 3px rgba(16,42,37,.07),0 4px 14px rgba(16,42,37,.05);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html{font-size:15px}
+html{font-size:15px;color-scheme:light}
 html.big{font-size:18px}
 html,body{margin:0;padding:0}
 body{background:var(--bg);color:var(--ink);font-family:-apple-system,"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",sans-serif;font-size:1rem;line-height:1.55}
@@ -31,13 +31,16 @@ img{display:block;max-width:100%}
 /* ---------- 顶栏 & 主体 ---------- */
 #app{max-width:680px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column}
 #topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:.5rem;background:linear-gradient(135deg,#0e7c6b,#0a5f52);color:#fff;padding:calc(env(safe-area-inset-top) + .65rem) .9rem .65rem;box-shadow:0 2px 8px rgba(10,95,82,.25)}
+#topbar.is-sub .top-logo,#topbar.is-sub .top-label{display:none}
+.top-logo{display:inline-flex;align-items:center;flex:none}
 #topBack{display:none;width:2.2rem;height:2.2rem;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:1.45rem;line-height:1;align-items:center;justify-content:center;flex:none}
 #topBack.show{display:flex}
-#topTitle{font-size:1.12rem;font-weight:700;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.top-label{font-size:.68rem;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.25);padding:2px 7px;border-radius:99px;white-space:nowrap}
+#topTitle{font-size:1.12rem;font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-label{font-size:.72rem;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.32);color:#fff;padding:3px 9px;border-radius:99px;white-space:nowrap;flex:none}
 #main{flex:1;padding:.78rem .78rem calc(5.8rem + env(safe-area-inset-bottom));width:100%}
-.foot{margin-top:1.2rem;text-align:center;color:#9aa5a1;font-size:.74rem;line-height:1.7}
-.foot b{color:#7d8a86;font-weight:600}
+.foot{margin-top:1.2rem;text-align:center;color:#5f6e6a;font-size:.76rem;line-height:1.75}
+.foot b,.foot-brand{color:var(--primary-dark);font-weight:700}
+.foot-brand{cursor:pointer}
 
 /* ---------- 底部Tab ---------- */
 #tabbar{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:680px;z-index:40;display:flex;background:#fff;border-top:1px solid var(--line);padding:4px 0 calc(4px + env(safe-area-inset-bottom))}
@@ -72,7 +75,7 @@ img{display:block;max-width:100%}
 .btn.block{width:100%}
 .fab{position:fixed;right:calc(50% - 340px + 16px);bottom:calc(5rem + env(safe-area-inset-bottom));z-index:35;width:3.4rem;height:3.4rem;border-radius:50%;background:var(--accent);color:#fff;font-size:1.7rem;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(245,158,11,.45)}
 @media(max-width:700px){.fab{right:16px}}
-.chip{display:inline-flex;align-items:center;gap:4px;background:#eef2f1;color:#4b5563;border-radius:99px;padding:.26rem .72rem;font-size:.82rem;white-space:nowrap}
+.chip{display:inline-flex;align-items:center;gap:4px;background:#eef2f1;color:#4b5563;border-radius:99px;padding:.3rem .74rem;min-height:2rem;font-size:.82rem;white-space:nowrap}
 .chip.on{background:var(--primary);color:#fff}
 .chip.amber{background:var(--accent-soft);color:#92400e}
 .chip.red{background:var(--danger-soft);color:var(--danger)}
@@ -113,6 +116,7 @@ img{display:block;max-width:100%}
 .alert.ok{background:var(--ok-soft);color:#14532d}
 
 /* ---------- 表格 ---------- */
+.tb-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
 table.tb{width:100%;border-collapse:collapse;font-size:.86rem}
 table.tb th{color:var(--muted);font-weight:500;font-size:.76rem;text-align:left;padding:.4rem .35rem;border-bottom:1px solid var(--line);white-space:nowrap}
 table.tb td{padding:.46rem .35rem;border-bottom:1px solid #f0f3f2;white-space:nowrap}
@@ -188,12 +192,14 @@ input.sw:checked::after{left:21px}
 /* ---------- 首页 ---------- */
 .bk-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#eef5f3;border:1px solid #d5e6e1;border-radius:12px;padding:.45rem .72rem;margin-bottom:.65rem;font-size:.76rem;color:#355e55;cursor:pointer}
 .bk-bar.warn{background:var(--warn-soft);border-color:#fde68a;color:#92400e}
+.sample-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#fef3c7;border:1px solid #fcd34d;border-radius:12px;padding:.45rem .72rem;margin:-.2rem 0 .65rem;font-size:.76rem;color:#92400e;cursor:pointer}
 .hello{display:flex;align-items:center;gap:.75rem;margin-bottom:.75rem}
 .hello .av{width:3.2rem;height:3.2rem;border-radius:16px;background:linear-gradient(135deg,var(--accent),#fbbf24);display:flex;align-items:center;justify-content:center;font-size:1.65rem;flex:none;box-shadow:0 3px 10px rgba(245,158,11,.35)}
 .hello .who b{font-size:1.12rem}
 .hello .who .sub{font-size:.78rem;color:var(--muted);margin-top:1px}
 .qgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem}
 .qgrid .q{background:#fff;border-radius:14px;box-shadow:var(--shadow);padding:.75rem 4px .62rem;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:.76rem;color:#4b5563;cursor:pointer;text-align:center}
+.qgrid .q.hi{border:1px solid #cbe5df;background:linear-gradient(180deg,#ffffff,#f4fbf9);color:#0f4c43;font-weight:600}
 .qgrid .q i{font-style:normal;font-size:1.45rem;line-height:1.1}
 .tline{list-style:none;margin:0;padding:0}
 .tline li{display:flex;gap:.65rem;padding:7px 0;align-items:flex-start}
@@ -210,7 +216,7 @@ input.sw:checked::after{left:21px}
 
 /* ---------- 指南 4 段切换 & 专病组件 ---------- */
 .seg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:#e5ecea;padding:4px;border-radius:14px;margin-bottom:.85rem}
-.seg-btn{padding:.48rem .25rem;border-radius:10px;font-size:.8rem;font-weight:600;color:#4b5563;text-align:center;line-height:1.25}
+.seg-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:.42rem .2rem;border-radius:10px;font-size:.78rem;font-weight:600;color:#4b5563;text-align:center;line-height:1.2}
 .seg-btn.on{background:#fff;color:var(--primary);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .pw-list{position:relative;padding-left:1.35rem}
 .pw-list::before{content:"";position:absolute;left:.42rem;top:.5rem;bottom:.5rem;width:2px;background:#d6e3df}
@@ -277,7 +283,7 @@ input.sw:checked::after{left:21px}
 .kb-item.open .kb-body{display:block}
 .kb-body p{margin:6px 0}
 .kb-body ul{margin:6px 0;padding-left:20px}
-.kb-body table{border-collapse:collapse;margin:8px 0;font-size:.82rem}
+.kb-body table{display:block;overflow-x:auto;max-width:100%;border-collapse:collapse;margin:8px 0;font-size:.82rem}
 .kb-body td,.kb-body th{border:1px solid var(--line);padding:5px 9px}
 .kb-body th{background:#f0f5f4}
 
@@ -352,10 +358,27 @@ input.sw:checked::after{left:21px}
 .prog-fill{height:100%;background:linear-gradient(90deg,var(--primary),#14b8a6);border-radius:99px;transition:width .25s}
 .care-item{display:flex;align-items:flex-start;gap:.55rem;padding:.52rem .2rem;border-bottom:1px solid var(--line)}
 .care-item:last-child{border-bottom:none}
-.care-item .ckb{width:1.25rem;height:1.25rem;margin-top:.1rem;border-radius:6px;border:1.5px solid #94a3b8;display:inline-flex;align-items:center;justify-content:center;flex:none;cursor:pointer;font-size:.78rem;font-weight:800;color:#fff;background:#fff}
+.care-item .ckb{width:1.45rem;height:1.45rem;margin-top:.05rem;border-radius:6px;border:1.5px solid #94a3b8;display:inline-flex;align-items:center;justify-content:center;flex:none;cursor:pointer;font-size:.82rem;font-weight:800;color:#fff;background:#fff}
 .care-item.done .ckb{background:var(--ok);border-color:var(--ok)}
 .care-item.done .ctxt{opacity:.65;text-decoration:line-through}
-.anchor-bar{display:flex;gap:6px;margin-bottom:.75rem;flex-wrap:wrap}
+.sec-anchor{scroll-margin-top:calc(env(safe-area-inset-top) + 6.4rem)}
+.anchor-bar{position:sticky;top:calc(env(safe-area-inset-top) + 3.1rem);z-index:15;background:var(--bg);display:flex;gap:6px;padding:6px 0;margin:-4px 0 .65rem;flex-wrap:wrap}
+
+/* ---------- 胶友互助 · 微光同行 公益品牌标识组件 ---------- */
+.prt-brand{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:8px;background:#e2f2ef;color:#0a5f52;font-size:12px;margin-bottom:10px}
+.prt-brand-l{display:inline-flex;align-items:center;gap:6px}
+.brief-brand{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#eff8f6;border:1px solid #cce3dd;border-radius:10px;padding:6px 10px;margin:-4px 0 10px;font-size:.82rem;color:#0a5f52}
+.brand-card{background:linear-gradient(135deg,#eef8f6,#f8fcfb);border:1px solid #cce3dd;border-radius:14px;padding:.82rem .9rem;margin-bottom:.4rem}
+.brand-hero{background:linear-gradient(135deg,#0e7c6b,#0a5f52);color:#fff;border-radius:16px;padding:.92rem 1rem;margin-bottom:12px}
+.qr-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.qr-card{background:#fff;border:1.5px solid #dce6e3;border-radius:14px;padding:.72rem .6rem;text-align:center;display:flex;flex-direction:column;align-items:center}
+.qr-badge{display:inline-block;background:var(--primary-soft);color:var(--primary-dark);font-size:.72rem;font-weight:700;padding:2px 8px;border-radius:99px;margin-bottom:4px}
+.qr-badge.xhs{background:#fff1f2;color:#be123c}
+.qr-name{font-size:.96rem;font-weight:800;margin-bottom:2px}
+.qr-img{width:128px;max-width:100%;height:auto;border-radius:10px;border:1px solid var(--line);margin:8px auto 6px;cursor:pointer;background:#fff}
+.qr-acts{display:flex;gap:5px;flex-wrap:wrap;justify-content:center;margin-top:auto}
+.pc-brand{margin-top:16px;text-align:center;color:rgba(255,255,255,.72);font-size:.76rem;letter-spacing:.5px}
+@media(max-width:345px){.qr-grid{grid-template-columns:1fr}}
 
 </style>
 </head>
@@ -363,8 +386,9 @@ input.sw:checked::after{left:21px}
 <div id="app">
   <header id="topbar">
     <button id="topBack" data-act="back" type="button">‹</button>
+    <span id="topLogo" class="top-logo"></span>
     <div id="topTitle">微光同行护理台</div>
-    <span class="top-label">胶友互助 · 病友群工具</span>
+    <button type="button" class="top-label" data-act="showCommunity">✦ 胶友互助</button>
   </header>
   <main id="main"></main>
   <nav id="tabbar">
@@ -389,9 +413,9 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 /* ---------- 版本与品牌（唯一版本源，发版时只改这里） ---------- */
-const APP_VERSION = 'V2.1';
+const APP_VERSION = 'V2.2';
 const APP_NAME = '微光同行 · 胶友护理台';
-const APP_BRAND = '胶友互助 · 微光同行病友群工具';
+const APP_BRAND = '胶友互助 · 微光同行';
 
 /* ---------- 日期工具 ---------- */
 const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
@@ -456,7 +480,7 @@ function defaultState() {
     treatments: emptyTreatments(),
     phases: [], labs: [], meds: [], medLogs: [], symptoms: [], timeline: [], costs: [], memos: [], dates: [], files: [],
     schedule: [], soothing: [], memory: { identity: {}, items: [] }, knowledge: { custom: [] },
-    checkins: {}, pathwayChecks: {}, careChecks: {}, settings: { bigFont: false, lastBackupAt: 0, medNotify: false }
+    checkins: {}, pathwayChecks: {}, careChecks: {}, settings: { bigFont: false, lastBackupAt: 0, medNotify: false, isSample: false }
   };
 }
 
@@ -626,11 +650,15 @@ function render(opts) {
   }
   _lastRenderedView = viewKey;
 
+  const tb = $('#topbar');
+  if (tb) tb.classList.toggle('is-sub', current.view !== 'today');
+  const tl = $('#topLogo');
+  if (tl && !tl.firstChild && typeof BRAND_STAR_SVG === 'function') tl.innerHTML = BRAND_STAR_SVG(24);
   $('#topTitle').textContent = r.title || '微光同行护理台';
   const bk = $('#topBack');
   if (r.back) { bk.classList.add('show'); } else { bk.classList.remove('show'); }
   $$('#tabbar .tab').forEach(el => el.classList.toggle('on', el.dataset.view === (r.tab || 'today')));
-  const footer = '<footer class="foot"><b>胶友互助 · 微光同行病友群工具</b><br>数据仅保存在本机 · 内容不构成医疗建议 · 请务必遵从主治医生意见</footer>';
+  const footer = '<footer class="foot"><b class="foot-brand" data-act="showCommunity">✦ 胶友互助 · 微光同行 · 永久免费病友公益工具</b><br>数据仅保存在本机 · 内容不构成医疗建议 · 请务必遵从主治医生意见</footer>';
   const main = $('#main');
   main.innerHTML = r.render(current.params || {}) + footer;
   try { enhanceChipBars(); } catch (e) { console.error(e); }
@@ -1007,6 +1035,8 @@ function daysText(s) {
 /* ============ 原生 App 桥接（Capacitor 7 · 浏览器环境下安全静默降级） ============ */
 const MED_NOTIFY_CHANNEL = 'med-reminder';
 const MED_NOTIFY_BASE = 100000;
+const DATE_NOTIFY_BASE = 1000000000;
+const NOTIFY_HORIZON_DAYS = 35;
 let _nativeInited = false;
 let _lastBackAt = 0;
 let _lastMedSyncFp = '';
@@ -1096,6 +1126,8 @@ function _wrapPrintableHtml(html, title) {
     '<title>' + esc(title || '微光同行护理台') + '</title>' +
     '<style>@page{size:auto;margin:12mm}' +
     'body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#111827;font-size:14px;line-height:1.65;margin:0;padding:12px}' +
+    '.prt-brand{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:8px;background:#e2f2ef;color:#0a5f52;font-size:12px;margin-bottom:10px}' +
+    '.prt-brand-l{display:inline-flex;align-items:center;gap:6px}' +
     '.prt-title{text-align:center;font-size:20px;font-weight:800;margin-bottom:12px;color:#0e7c6b}' +
     '.prt-sec{font-size:14px;font-weight:700;margin:14px 0 4px;border-bottom:1px solid #6b7280;padding-bottom:2px;color:#115e59}' +
     '.prt-row{border-bottom:1px solid #d1d5db;padding:7px 2px;display:flex;justify-content:space-between;gap:12px;font-size:14px}' +
@@ -1119,13 +1151,13 @@ async function nativePrintHtml(html, title) {
 }
 
 /* ---------- 3) 本地定时吃药提醒引擎（可独立单测） ---------- */
-function _hashNotifId(str, used) {
+function _hashNotifId(str, used, base) {
   let h = 2166136261;
   for (let i = 0; i < str.length; i++) {
     h ^= str.charCodeAt(i);
     h = Math.imul(h, 16777619);
   }
-  let id = MED_NOTIFY_BASE + (Math.abs(h >>> 0) % 1800000000);
+  let id = (base || MED_NOTIFY_BASE) + (Math.abs(h >>> 0) % 800000000);
   while (used.has(id)) id++;
   used.add(id);
   return id;
@@ -1133,7 +1165,7 @@ function _hashNotifId(str, used) {
 
 function buildMedNotificationPlan(meds, today, horizonDays, nowHm) {
   const t = today || (typeof todayStr === 'function' ? todayStr() : new Date().toISOString().slice(0, 10));
-  const days = Math.max(1, +horizonDays || 14);
+  const days = Math.max(1, +horizonDays || NOTIFY_HORIZON_DAYS);
   const nowStr = nowHm || (typeof nowTime === 'function' ? nowTime() : '00:00');
   const used = new Set();
   const plan = [];
@@ -1203,16 +1235,86 @@ function buildMedNotificationPlan(meds, today, horizonDays, nowHm) {
   return plan;
 }
 
+function _nextOccurForDate(d, t) {
+  if (!d || !d.date || !/^\d{4}-\d{2}-\d{2}$/.test(d.date)) return null;
+  const rp = d.repeat || 'none';
+  if (rp === 'none') return d.date;
+  if (rp === 'yearly' && typeof addMonthsClamped === 'function') {
+    const ty = +t.slice(0, 4), sy = +d.date.slice(0, 4);
+    let cand = addMonthsClamped(d.date, (ty - sy) * 12);
+    if (cand < t) cand = addMonthsClamped(d.date, (ty - sy + 1) * 12);
+    return cand;
+  }
+  if (rp === 'monthly' && typeof addMonthsClamped === 'function') {
+    const ty = +t.slice(0, 4), tm = +t.slice(5, 7), sy = +d.date.slice(0, 4), sm = +d.date.slice(5, 7);
+    const diffM = Math.max(0, (ty - sy) * 12 + (tm - sm));
+    let cand = addMonthsClamped(d.date, diffM);
+    if (cand < t) cand = addMonthsClamped(d.date, diffM + 1);
+    return cand;
+  }
+  if (rp === 'cycle') {
+    const cd = Math.max(1, +d.cycleDays || 28);
+    const el = daysBetween(d.date, t);
+    const k = Math.max(0, Math.ceil(el / cd));
+    return addDays(d.date, k * cd);
+  }
+  return d.date;
+}
+
+function buildDateNotificationPlan(dates, today, horizonDays, nowHm) {
+  const t = today || (typeof todayStr === 'function' ? todayStr() : new Date().toISOString().slice(0, 10));
+  const days = Math.max(1, +horizonDays || NOTIFY_HORIZON_DAYS);
+  const nowStr = nowHm || (typeof nowTime === 'function' ? nowTime() : '00:00');
+  const pName = (typeof S !== 'undefined' && S && S.patient && S.patient.name) ? String(S.patient.name).trim() : '';
+  const scrub = s => {
+    const raw = String(s || '');
+    return pName ? raw.split(pName).join('患者') : raw;
+  };
+  const used = new Set();
+  const plan = [];
+  for (const d of (dates || [])) {
+    if (!d || !d.title) continue;
+    const occ = _nextOccurForDate(d, t);
+    if (!occ) continue;
+    const gap = daysBetween(t, occ);
+    if (gap < 0 || gap >= days) continue;
+    const safeTitle = scrub(d.title);
+    const safeNote = scrub(d.note || '').slice(0, 56);
+    if (gap > 0 || '09:00' > nowStr) {
+      plan.push({
+        id: _hashNotifId('date0|' + (d.id || safeTitle) + '|' + occ, used, DATE_NOTIFY_BASE),
+        kind: 'date', date: occ, time: '09:00', hour: 9, minute: 0,
+        title: '📅 护理节点提醒：' + safeTitle,
+        body: safeNote || '今日重要复查或治疗节点，请核对「今日/重要日期」安排'
+      });
+    }
+    if (gap >= 1) {
+      const pre = addDays(occ, -1);
+      if (pre > t || '09:00' > nowStr) {
+        plan.push({
+          id: _hashNotifId('date1|' + (d.id || safeTitle) + '|' + occ, used, DATE_NOTIFY_BASE),
+          kind: 'date', date: pre, time: '09:00', hour: 9, minute: 0,
+          title: '📅 明日节点预告：' + safeTitle,
+          body: '明天（' + occ + '）有重要安排，请提前核对病历资料或检查注意'
+        });
+      }
+    }
+  }
+  return plan;
+}
+
 function _medsFingerprint() {
   if (typeof S === 'undefined' || !S) return '';
   return JSON.stringify({
+    d: typeof todayStr === 'function' ? todayStr() : '',
     on: !!(S.settings && S.settings.medNotify),
-    meds: (S.meds || []).map(m => [m.id, m.name, m.dose, m.purpose, m.active, m.times, m.cycle])
+    meds: (S.meds || []).map(m => [m.id, m.name, m.dose, m.purpose, m.active, m.times, m.cycle]),
+    dates: (S.dates || []).map(x => [x.id, x.title, x.date, x.repeat, x.cycleDays])
   });
 }
 
 function scheduleNativeMedSync() {
-  if (!isNativeApp() || typeof S === 'undefined' || !S || !S.settings || !S.settings.medNotify) return;
+  if (!isNativeApp() || typeof S === 'undefined' || !S) return;
   const fp = _medsFingerprint();
   if (fp === _lastMedSyncFp) return;
   clearTimeout(_medSyncTimer);
@@ -1231,6 +1333,14 @@ async function syncMedNotifications(silent) {
   const ln = capPlugin('LocalNotifications');
   if (!ln) { if (!silent) toast('仅安卓 App 内支持原生闹钟提醒', 'warn'); return 0; }
   try {
+    const enabled = !!(typeof S !== 'undefined' && S && S.settings && S.settings.medNotify);
+    if (!enabled) {
+      await _clearScheduledMedNotifs(ln);
+      _lastMedSyncFp = _medsFingerprint();
+      if (!silent) toast('已关闭定时吃药与复查提醒');
+      return 0;
+    }
+
     let perm = await ln.checkPermissions();
     if (perm.display !== 'granted') perm = await ln.requestPermissions();
     if (perm.display !== 'granted') {
@@ -1241,7 +1351,7 @@ async function syncMedNotifications(silent) {
       await ln.createChannel({
         id: MED_NOTIFY_CHANNEL,
         name: '按时吃药提醒',
-        description: '微光同行护理台每日及周期服药提醒',
+        description: '微光同行护理台每日及周期服药与重要复查提醒',
         importance: 4,
         visibility: 1,
         vibration: true
@@ -1249,16 +1359,14 @@ async function syncMedNotifications(silent) {
     } catch (_) { }
 
     await _clearScheduledMedNotifs(ln);
-    const enabled = !!(typeof S !== 'undefined' && S && S.settings && S.settings.medNotify);
     _lastMedSyncFp = _medsFingerprint();
-    if (!enabled) {
-      if (!silent) toast('已关闭定时吃药提醒');
-      return 0;
-    }
 
-    const plan = buildMedNotificationPlan(S.meds || [], todayStr(), 14, nowTime());
+    const t = todayStr(), hm = nowTime();
+    const medPlan = buildMedNotificationPlan(S.meds || [], t, NOTIFY_HORIZON_DAYS, hm);
+    const datePlan = buildDateNotificationPlan(S.dates || [], t, NOTIFY_HORIZON_DAYS, hm);
+    const plan = medPlan.concat(datePlan);
     if (!plan.length) {
-      if (!silent) toast('当前没有开启中的在用药品时刻', 'warn');
+      if (!silent) toast('当前没有开启中的在用药品时刻或近期复查节点', 'warn');
       return 0;
     }
 
@@ -1278,12 +1386,34 @@ async function syncMedNotifications(silent) {
       };
     });
     await ln.schedule({ notifications });
-    if (!silent) toast('已排程 ' + notifications.length + ' 条吃药提醒 ✓');
+    if (!silent) toast('已排程 ' + medPlan.length + ' 条吃药 + ' + datePlan.length + ' 条节点提醒（35天）✓');
     return notifications.length;
   } catch (err) {
     if (!silent) toast('设置吃药提醒失败：请核对系统通知权限', 'warn');
     return 0;
   }
+}
+
+async function checkExactAlarmSetting() {
+  const ln = capPlugin('LocalNotifications');
+  if (!ln || typeof ln.checkExactNotificationSetting !== 'function') return 'unknown';
+  try {
+    const res = await ln.checkExactNotificationSetting();
+    return (res && res.exact_alarm) || 'unknown';
+  } catch (_) { return 'unknown'; }
+}
+
+async function requestExactAlarmSetting() {
+  const ln = capPlugin('LocalNotifications');
+  if (!ln) { toast('仅安卓 App 内支持精确闹钟设置', 'warn'); return; }
+  try {
+    const st = await checkExactAlarmSetting();
+    if (st === 'granted') { toast('系统「闹钟和提醒」精确权限已开启 ✓'); return; }
+    if (typeof ln.changeExactNotificationSetting === 'function') {
+      const after = await ln.changeExactNotificationSetting();
+      toast(after && after.exact_alarm === 'granted' ? '精确闹钟权限已授权 ✓' : '建议开启精确闹钟，避免抗癫痫药延迟提醒', after && after.exact_alarm === 'granted' ? '' : 'warn');
+    }
+  } catch (_) { toast('请在系统应用权限中开启「闹钟和提醒」', 'warn'); }
 }
 
 async function testMedNotification() {
@@ -1340,12 +1470,146 @@ async function initNativeApp() {
       if (now - _lastBackAt < 2000) { appPlg.exitApp(); }
       else { _lastBackAt = now; toast('再按一次返回键退出应用'); }
     });
+    appPlg.addListener('appStateChange', st => {
+      if (st && st.isActive) scheduleNativeMedSync();
+    });
+  }
+
+  const lnPlg = capPlugin('LocalNotifications');
+  if (lnPlg && typeof lnPlg.addListener === 'function') {
+    try {
+      lnPlg.addListener('localNotificationActionPerformed', () => { go('today'); });
+    } catch (_) { }
   }
 
   if (typeof S !== 'undefined' && S && S.settings && S.settings.medNotify) {
     setTimeout(() => { syncMedNotifications(true); }, 1200);
   }
 }
+
+</script>
+<script>
+'use strict';
+/* ============ 胶友互助 · 微光同行 公益品牌标识与官方社群统一窗口 ============ */
+const BRAND_META = {
+  org: '胶友互助 · 微光同行',
+  orgShort: '胶友互助',
+  toolName: '微光同行 · 胶友护理台',
+  wxName: '胶友互助',
+  xhsName: '只道寻常',
+  xhsId: '95648923769',
+  tagline: '病友家庭共建 · 永久免费 · 零广告 · 数据纯本地'
+};
+
+const BRAND_QR_WX = 'data:image/png;base64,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';
+const BRAND_QR_XHS = 'data:image/png;base64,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';
+
+function BRAND_STAR_SVG(size) {
+  const s = size || 24;
+  return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 64 64" aria-hidden="true" style="flex:none;display:inline-block;vertical-align:middle">' +
+    '<rect width="64" height="64" rx="16" fill="#0e7c6b"/>' +
+    '<circle cx="32" cy="32" r="20" fill="rgba(245,158,11,.16)"/>' +
+    '<path d="M32 10l4.8 17.2L54 32l-17.2 4.8L32 54l-4.8-17.2L10 32l17.2-4.8z" fill="#ffffff"/>' +
+    '<circle cx="32" cy="32" r="4.2" fill="#f59e0b"/>' +
+    '</svg>';
+}
+
+function brandPrintHeader(docTitle) {
+  return '<div class="prt-brand">' +
+    '<span class="prt-brand-l">' + BRAND_STAR_SVG(18) + ' <b>' + esc(BRAND_META.org) + '（病友群）</b></span>' +
+    '<span class="prt-brand-r">病友公益工具 · 永久免费</span></div>' +
+    '<div class="prt-title">' + esc(docTitle || BRAND_META.toolName) + '</div>';
+}
+
+function brandShareText() {
+  return '推荐一个免费好用的胶质瘤家庭护理工具「' + BRAND_META.toolName + '」（' + BRAND_META.org + '病友群公益工具）：\n' +
+    '• 化验单拍照/粘贴识别解读（含替莫唑胺 ANC/PLT 阈值提醒）\n' +
+    '• 用药日程（支持 5+23 周期与吃药提醒）、症状分诊与放疗/电场追踪\n' +
+    '• 一键生成匿名复诊问诊小抄、患者大字提示卡与防走失应急卡\n' +
+    '• 永久免费、零广告，数据仅存手机本地绝不上传\n' +
+    '关注微信公众号「' + BRAND_META.wxName + '」或小红书「' + BRAND_META.xhsName + '（小红书号：' + BRAND_META.xhsId + '）」获取新版与病友交流。';
+}
+
+Actions.showCommunity = () => {
+  openSheet('<div class="sheet-head"><b>💛 ' + esc(BRAND_META.org) + '（病友群）</b><button type="button" class="xbtn" data-act="modalClose">✕</button></div>' +
+    '<div class="pad">' +
+    '<div class="brand-hero">' +
+      '<div class="rowgap" style="align-items:center;gap:10px">' + BRAND_STAR_SVG(42) +
+      '<div><div style="font-size:1.05rem;font-weight:800">' + esc(BRAND_META.org) + '</div>' +
+      '<div style="font-size:.78rem;opacity:.92;margin-top:2px">' + esc(BRAND_META.tagline) + '</div></div></div>' +
+      '<p style="margin:9px 0 0;font-size:.82rem;line-height:1.6;opacity:.95">专为胶质瘤病友及家属打造的公益陪伴与护理工具。无论是初诊摸索还是长期复查，愿微光同行，照亮每一步。</p>' +
+    '</div>' +
+    '<div class="qr-grid">' +
+      '<div class="qr-card">' +
+        '<div class="qr-badge">💬 微信公众号</div>' +
+        '<div class="qr-name">' + esc(BRAND_META.wxName) + '</div>' +
+        '<div class="tiny muted">护理台新版 · 病友科普</div>' +
+        '<img class="qr-img" src="' + BRAND_QR_WX + '" alt="胶友互助公众号二维码" data-act="brandZoomQr" data-kind="wx">' +
+        '<div class="tiny muted" style="margin-bottom:6px">点击放大 / 微信扫一扫</div>' +
+        '<div class="qr-acts">' +
+          '<button type="button" class="btn mini ghost" data-act="brandCopyWx">复制公号</button>' +
+          '<button type="button" class="btn mini plain" data-act="brandSaveQr" data-kind="wx">存二维码</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="qr-card">' +
+        '<div class="qr-badge xhs">📕 小红书主页</div>' +
+        '<div class="qr-name">' + esc(BRAND_META.xhsName) + '</div>' +
+        '<div class="tiny muted">小红书号：' + esc(BRAND_META.xhsId) + '</div>' +
+        '<img class="qr-img" src="' + BRAND_QR_XHS + '" alt="只道寻常小红书二维码" data-act="brandZoomQr" data-kind="xhs">' +
+        '<div class="tiny muted" style="margin-bottom:6px">点击放大 / 小红书扫码</div>' +
+        '<div class="qr-acts">' +
+          '<button type="button" class="btn mini ghost" data-act="brandCopyXhs">复制书号</button>' +
+          '<button type="button" class="btn mini plain" data-act="brandSaveQr" data-kind="xhs">存二维码</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>' +
+    '<button type="button" class="btn block" style="margin-top:12px" data-act="shareToPeer">💛 免费分享「胶友护理台」给同路病友</button>' +
+    '<p class="tiny muted center" style="margin:8px 0 0">🔒 病友健康记录仅存您的手机本地，社群入口绝不读取您的任何个人数据</p>' +
+    '</div>');
+};
+
+Actions.brandCopyWx = () => { copyText(BRAND_META.wxName); toast('已复制微信公众号名称：' + BRAND_META.wxName); };
+Actions.brandCopyXhs = () => { copyText(BRAND_META.xhsId); toast('已复制小红书号：' + BRAND_META.xhsId); };
+Actions.brandZoomQr = el => {
+  const isWx = el.dataset.kind === 'wx';
+  openLightbox([isWx ? BRAND_QR_WX : BRAND_QR_XHS], 0);
+};
+Actions.brandSaveQr = async el => {
+  const isWx = el.dataset.kind === 'wx';
+  const url = isWx ? BRAND_QR_WX : BRAND_QR_XHS;
+  const fname = isWx ? '胶友互助-微信公众号二维码.png' : '只道寻常-小红书二维码.png';
+  if (typeof isNativeApp === 'function' && isNativeApp() && typeof nativeShareDataUrl === 'function') {
+    await nativeShareDataUrl(fname, url);
+    return;
+  }
+  const a = document.createElement('a');
+  a.href = url; a.download = fname;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => a.remove(), 1000);
+  toast('二维码已保存，可在微信 / 小红书相册扫码');
+};
+Actions.shareToPeer = async () => {
+  const text = brandShareText();
+  const share = typeof capPlugin === 'function' ? capPlugin('Share') : null;
+  if (typeof isNativeApp === 'function' && isNativeApp() && share && typeof share.share === 'function') {
+    try {
+      await share.share({ title: BRAND_META.toolName, text, dialogTitle: '免费分享给同路病友' });
+      return;
+    } catch (err) {
+      if (/cancel/i.test(String(err && err.message))) return;
+    }
+  }
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: BRAND_META.toolName, text });
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+  copyText(text);
+  toast('已复制公益分享文案，可直接转发到病友群 ✓');
+};
 
 </script>
 <script>
@@ -1994,8 +2258,8 @@ function computeClinicalWindows(st, today) {
     out.push({
       id: 'golden_rehab', level: 'info', badge: '黄金康复剩' + (180 - sxDays) + '天',
       title: '术后 6 个月神经功能与隐性损伤黄金康复期',
-      detail: '术后半年内大脑神经代偿能力最强，在无颅高压前提下建议点击进入「指南」每日打卡康复练习。',
-      stageId: 'palliative', view: 'knowledge'
+      detail: '术后半年内大脑神经代偿能力最强，在无颅高压前提下建议点击进入「指南 → 护理与康复」每日打卡康复练习。',
+      stageId: 'palliative', view: 'knowledge', kbTab: 'care'
     });
   }
 
@@ -3464,6 +3728,7 @@ async function ocrImage(dataUrl, onProgress) {
 /* ============ 今日（家属驾驶舱 V2.0） ============ */
 Routes.today = { title: '微光同行护理台', tab: 'today', render: renderToday };
 let _tipOffset = 0;
+let _todaySchedOpen = false;
 
 function renderToday() {
   const t = todayStr();
@@ -3481,10 +3746,15 @@ function renderToday() {
     '<span>🔒 数据仅存本机 · ' + (lastBk ? ('上次备份 ' + (bkDays === 0 ? '今天' : bkDays + '天前')) : '尚未导出备份') + '</span>' +
     '<b>' + (bkWarn ? '建议去备份 ›' : '数据管理 ›') + '</b></div>';
 
+  if (S.settings && S.settings.isSample) {
+    html += '<div class="sample-bar" data-act="clearSample"><span>🧪 当前含演示体验数据 · 可看顺手后随时重置</span><b>一键清空 ›</b></div>';
+  }
+
   /* 2) 使用指南 & 问候 */
   html += '<div class="rowgap" style="margin:-2px 0 10px">' +
     '<span class="chip amber" data-act="showHelp" style="cursor:pointer">📖 3分钟上手</span>' +
     '<span class="chip blue" data-act="goto" data-view="briefing" style="cursor:pointer">📄 生成复诊小抄</span>' +
+    '<span class="chip" data-act="pcOpen" style="cursor:pointer;background:#fef3c7;color:#92400e">💛 患者提示卡</span>' +
     '</div>';
 
   html += '<div class="hello"><div class="av">' + (name ? '🌟' : '👋') + '</div><div class="who">' +
@@ -3530,7 +3800,7 @@ function renderToday() {
     : [];
   if (winAlerts.length) {
     html += card('🧭 关键时间窗自动提醒',
-      winAlerts.map(w => '<div class="radar-card ' + w.level + '" data-act="pwRadarGo" data-view="' + esc(w.view || 'pathway') + '" data-stage="' + esc(w.stageId || '') + '">' +
+      winAlerts.map(w => '<div class="radar-card ' + w.level + '" data-act="pwRadarGo" data-view="' + esc(w.view || 'pathway') + '" data-stage="' + esc(w.stageId || '') + '" data-kbtab="' + esc(w.kbTab || '') + '">' +
         '<div class="spread"><b>' + esc(w.title) + '</b><span class="chip ' + (w.level === 'danger' ? 'red' : 'amber') + '">' + esc(w.badge) + '</span></div>' +
         '<div class="tiny muted" style="margin-top:3px">' + esc(w.detail) + '</div></div>').join(''),
       '<span class="card-a link" data-act="pwGenTimers">⚡ 同步日期</span>');
@@ -3596,38 +3866,67 @@ function renderToday() {
   /* 9) 今日场景护理贴士 */
   html += todayTipCard();
 
-  /* 10) 今日日程 */
+  /* 10) 今日日程（默认紧凑折叠：仅展示未完成前2项 + 进度，展开可看全部） */
   const ck = S.checkins[t] || {};
   const sched = (S.schedule || []).filter(x => x.on !== false).sort((a, b) => a.time.localeCompare(b.time));
-  html += card('🗓 今日日程 <span class="tiny muted">' + Object.keys(ck).length + '/' + sched.length + ' 完成</span>',
-    sched.length ? sched.map(x => {
-      const done = !!ck[x.id];
-      return '<div class="item" data-act="ckSched" data-id="' + x.id + '" style="padding:8px 0">' +
-        '<span class="ic">' + (x.icon || '📌') + '</span><div class="bd"><div class="tt" style="' + (done ? 'text-decoration:line-through;opacity:.55' : '') + '">' + esc(x.title) + '</div></div>' +
-        '<span class="rt">' + x.time + (done ? ' · ✓' : '') + '</span></div>';
-    }).join('') : emptyBox('🗓', '在"患者端→今日日程"里添加吃饭吃药睡觉提醒'),
-    '<span class="card-a link" data-act="goto" data-view="patient">编辑 ›</span>');
+  const doneSchedCnt = sched.filter(x => !!ck[x.id]).length;
+  const pctSched = sched.length ? Math.round(doneSchedCnt / sched.length * 100) : 0;
+  let schedBody = '';
+  if (!sched.length) {
+    schedBody = emptyBox('🗓', '在"患者端→今日日程"里添加吃饭吃药睡觉提醒');
+  } else {
+    const canCollapse = sched.length > 3;
+    const shownSched = (canCollapse && !_todaySchedOpen)
+      ? sched.filter(x => !ck[x.id]).slice(0, 2)
+      : sched;
+    schedBody = '<div class="prog-bar" style="margin:2px 0 8px"><div class="prog-fill" style="width:' + pctSched + '%"></div></div>' +
+      (shownSched.length ? shownSched.map(x => {
+        const done = !!ck[x.id];
+        return '<div class="item" data-act="ckSched" data-id="' + x.id + '" style="padding:8px 0">' +
+          '<span class="ic">' + (x.icon || '📌') + '</span><div class="bd"><div class="tt" style="' + (done ? 'text-decoration:line-through;opacity:.55' : '') + '">' + esc(x.title) + '</div></div>' +
+          '<span class="rt">' + x.time + (done ? ' · ✓' : '') + '</span></div>';
+      }).join('') : '<div class="small" style="color:var(--ok);padding:4px 0">🎉 今日 ' + sched.length + ' 项日程已全部完成</div>') +
+      (canCollapse ? '<div style="text-align:center;margin-top:6px"><button type="button" class="chip chip-toggle" data-act="todaySchedToggle">' +
+        (_todaySchedOpen ? '收起日程 ▴' : '展开全部 ' + sched.length + ' 项 ▾') + '</button></div>' : '');
+  }
+  html += card('🗓 今日日程 <span class="tiny muted">' + doneSchedCnt + '/' + sched.length + ' 完成</span>',
+    schedBody, '<span class="card-a link" data-act="goto" data-view="patient">编辑 ›</span>');
 
   /* 11) 快速记录 */
   html += '<div class="sec-title">快速记录</div><div class="qgrid">' +
-    [['🩸', '化验血象', 'qaLab'], ['🌡️', '体温血压', 'qaVitals'], ['⚡', '记症状', 'qaSymptom'], ['💊', '药品管理', 'gotoMeds'],
-    ['🏥', '门诊/住院', 'qaVisit'], ['📄', '问诊小抄', 'qaBrief'], ['🗺️', '治疗路线', 'qaPathway'], ['💰', '记花费', 'qaCost']]
-      .map(q => '<div class="q" data-act="' + q[2] + '"><i>' + q[0] + '</i>' + q[1] + '</div>').join('') + '</div>';
+    [['🩸', '化验血象', 'qaLab', 1], ['🌡️', '体温血压', 'qaVitals', 1], ['⚡', '记症状', 'qaSymptom', 1], ['💊', '药品管理', 'gotoMeds', 1],
+    ['🏥', '门诊/住院', 'qaVisit', 0], ['📄', '问诊小抄', 'qaBrief', 0], ['🗺️', '治疗路线', 'qaPathway', 0], ['💰', '记花费', 'qaCost', 0]]
+      .map(q => '<div class="q' + (q[3] ? ' hi' : '') + '" data-act="' + q[2] + '"><i>' + q[0] + '</i>' + q[1] + '</div>').join('') + '</div>';
 
   /* 12) 最新动态 */
   const labsDesc = [...S.labs].sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
   const feed = [];
   S.timeline.forEach(x => feed.push({ d: x.date + (x.time || ''), ic: '🏥', txt: x.title, sub: (x.type || '') + (x.hospital ? ' · ' + x.hospital : ''), act: 'goto', view: 'timeline' }));
   S.symptoms.forEach(x => { const pr = SYMPTOM_PRESETS.find(y => y.id === x.type) || { icon: '✍️', name: x.type }; feed.push({ d: x.date + (x.time || ''), ic: pr.icon, txt: pr.name + (x.sev ? '（' + '●'.repeat(x.sev) + '）' : ''), sub: x.desc || '', act: 'goto', view: 'symptoms' }); });
-  labsDesc.forEach(x => feed.push({ d: x.date + (x.time || ''), ic: '🩸', txt: x.type + '：' + labSummaryText(x), raw: true, sub: '', act: 'goto', view: 'labs' }));
+  labsDesc.forEach(x => feed.push({ d: x.date + (x.time || ''), ic: '🩸', htmlTxt: esc(x.type || '检查') + '：' + labSummaryText(x), sub: '', act: 'goto', view: 'labs' }));
   S.costs.forEach(x => feed.push({ d: x.date, ic: '💰', txt: x.cat + ' ¥' + (+x.amount).toLocaleString(), sub: x.note || '', act: 'goto', view: 'costs' }));
   feed.sort((a, b) => b.d.localeCompare(a.d));
   if (feed.length) {
     html += '<div class="sec-title">最新动态</div>' + card('', '<div class="tline">' + feed.slice(0, 6).map(f =>
-      '<li data-act="' + f.act + '" data-view="' + f.view + '" style="cursor:pointer"><span class="dt">' + fmtDay(f.d.slice(0, 10)) + '</span><div class="bd">' + (f.raw ? '<b style="font-size:.86rem">' + f.ic + ' ' + f.txt + '</b>' : '<b style="font-size:.86rem">' + f.ic + ' ' + esc(f.txt) + '</b>') + (f.sub ? '<div class="muted tiny">' + esc(f.sub) + '</div>' : '') + '</div></li>').join('') + '</div>');
+      '<li data-act="' + f.act + '" data-view="' + f.view + '" style="cursor:pointer"><span class="dt">' + fmtDay(f.d.slice(0, 10)) + '</span><div class="bd"><b style="font-size:.86rem">' + f.ic + ' ' + (f.htmlTxt ? f.htmlTxt : esc(f.txt)) + '</b>' + (f.sub ? '<div class="muted tiny">' + esc(f.sub) + '</div>' : '') + '</div></li>').join('') + '</div>');
   }
   return html;
 }
+
+Actions.todaySchedToggle = () => { _todaySchedOpen = !_todaySchedOpen; render({ keepScroll: true }); };
+Actions.clearSample = () => {
+  confirmSheet('一键清空演示体验数据，开始您自己的正式记录？（不可恢复）', () => {
+    const keepNotify = !!(S && S.settings && S.settings.medNotify);
+    const keepFont = !!(S && S.settings && S.settings.bigFont);
+    S = defaultState();
+    S.initialized = true;
+    S.settings.bigFont = keepFont;
+    S.settings.medNotify = keepNotify;
+    S.settings.isSample = false;
+    ensureDefaults(); saveNow(); render();
+    toast('演示数据已清空，欢迎开始正式记录 ✓');
+  }, '清空并开始');
+};
 
 Actions.goto = el => go(el.dataset.view);
 Actions.gotoMeds = () => go('meds');
@@ -3936,7 +4235,7 @@ function renderPathwaySection(embedded) {
   /* 1) 关键时间窗自动雷达 */
   html += card('⏱ 关键时间窗自动雷达',
     (wins.length
-      ? wins.map(w => '<div class="radar-card ' + w.level + '" data-act="pwRadarGo" data-view="' + esc(w.view || 'pathway') + '" data-stage="' + esc(w.stageId || '') + '">' +
+      ? wins.map(w => '<div class="radar-card ' + w.level + '" data-act="pwRadarGo" data-view="' + esc(w.view || 'pathway') + '" data-stage="' + esc(w.stageId || '') + '" data-kbtab="' + esc(w.kbTab || '') + '">' +
         '<div class="spread"><b>' + esc(w.title) + '</b><span class="chip ' + (w.level === 'danger' ? 'red' : w.level === 'warn' ? 'amber' : 'blue') + '">' + esc(w.badge) + '</span></div>' +
         '<div class="tiny muted" style="margin-top:3px;line-height:1.55">' + esc(w.detail) + '</div></div>').join('')
       : '<p class="small muted" style="margin:0 0 8px">在「我的 → 患者专病档案」填好手术日期或放疗结束日后，系统会自动计算术后 72h 基线片、放疗窗口、6~12 周假性进展高发期与化疗血象谷底窗。</p>') +
@@ -4013,7 +4312,16 @@ Actions.pwToggleDoc = (el, e) => {
 };
 Actions.pwRadarGo = el => {
   const v = el.dataset.view || 'pathway';
-  if (v === 'pathway' && el.dataset.stage) { PW.openStage = el.dataset.stage; render({ keepScroll: true }); return; }
+  if (el.dataset.stage) PW.openStage = el.dataset.stage;
+  if (el.dataset.kbtab && typeof KBQ !== 'undefined') KBQ.tab = el.dataset.kbtab;
+  if (v === 'pathway' && (current.view === 'pathway' || (current.view === 'knowledge' && typeof KBQ !== 'undefined' && KBQ.tab === 'pathway'))) {
+    render({ keepScroll: true });
+    return;
+  }
+  if (v === 'knowledge' && current.view === 'knowledge') {
+    render({ keepScroll: false });
+    return;
+  }
   go(v);
 };
 Actions.pwAddQ = (el, e) => {
@@ -4306,7 +4614,7 @@ Actions.rtEdit = () => {
   openForm({
     title: '放疗进度设置',
     fields: [
-      { key: 'enabled', label: '启用放疗进度追踪', type: 'switch', value: rt.enabled !== false },
+      { key: 'enabled', label: '启用放疗进度追踪', type: 'switch', value: true },
       { key: 'tech', label: '放疗技术', type: 'select', options: ['VMAT 旋转调强', 'IMRT 调强放疗', 'TOMO 螺旋断层', '大分割短程放疗', '质子放疗', '射波刀 / 伽马刀', '其他'], value: rt.tech || 'VMAT 旋转调强' },
       { key: 'totalDose', label: '总剂量（选填）', type: 'text', value: rt.totalDose || '', placeholder: '如 60 Gy / 40 Gy' },
       { key: 'totalFractions', label: '计划总次数', type: 'number', value: rt.totalFractions || 30, required: true },
@@ -4318,10 +4626,12 @@ Actions.rtEdit = () => {
       { key: 'note', label: '备注', type: 'textarea', rows: 2, value: rt.note || '' }
     ],
     onSubmit: d => {
+      const totalF = Math.max(1, +d.totalFractions || 30);
+      const doneF = Math.min(totalF, Math.max(0, +d.doneFractions || 0));
       S.treatments.rt = {
         enabled: !!d.enabled, tech: d.tech, totalDose: d.totalDose.trim(),
-        totalFractions: Math.max(1, +d.totalFractions || 30),
-        doneFractions: Math.max(0, +d.doneFractions || 0),
+        totalFractions: totalF,
+        doneFractions: doneF,
         startDate: d.startDate, endDate: d.endDate, syncTmz: !!d.syncTmz,
         hospital: d.hospital.trim(), note: d.note.trim()
       };
@@ -4376,8 +4686,10 @@ Actions.ttfLog = () => {
   });
 };
 Actions.ttfDelLog = el => {
-  delById(S.treatments.ttf.logs, el.dataset.id);
-  save(); render({ keepScroll: true }); toast('已删除');
+  confirmSheet('确定删除这条电场佩戴记录吗？', () => {
+    delById(S.treatments.ttf.logs, el.dataset.id);
+    save(); render({ keepScroll: true }); toast('已删除');
+  });
 };
 
 Actions.stAddStep = () => {
@@ -4402,8 +4714,10 @@ Actions.stToggleStep = el => {
   save(); render({ keepScroll: true });
 };
 Actions.stDelStep = el => {
-  delById(S.treatments.steroids.steps, el.dataset.id);
-  save(); render({ keepScroll: true }); toast('已删除');
+  confirmSheet('确定删除该激素递减阶段吗？', () => {
+    delById(S.treatments.steroids.steps, el.dataset.id);
+    save(); render({ keepScroll: true }); toast('已删除');
+  });
 };
 
 </script>
@@ -4497,17 +4811,40 @@ function buildBriefingData() {
     questions = curSt.questions.slice();
   }
 
-  return { t, label, diag: p.diagnosis || '未填', molStr, sxStr, kps: pf.kps || '未评', apName: ap ? ap.name : '未设置', allergy: p.allergy || '无', actMeds, coreLabs, epCount, symLines, mris, questions };
+  /* 专病治疗追踪摘要（放疗 / TTFields / 激素递减） */
+  const tr = S.treatments || {};
+  const trLines = [];
+  if (tr.rt && (tr.rt.enabled || (tr.rt.doneFractions || 0) > 0)) {
+    trLines.push('放疗（' + (tr.rt.tech || '调强放疗') + '）：已完成 ' + (tr.rt.doneFractions || 0) + '/' + (tr.rt.totalFractions || 30) + ' 次' +
+      (tr.rt.totalDose ? ' · ' + tr.rt.totalDose : '') +
+      (tr.rt.endDate ? ' · 结束 ' + tr.rt.endDate : tr.rt.startDate ? ' · 始于 ' + tr.rt.startDate : '') +
+      (tr.rt.syncTmz ? '（同步TMZ）' : ''));
+  }
+  if (tr.ttf && tr.ttf.enabled) {
+    const tLogs = [...(tr.ttf.logs || [])].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 7);
+    const tgt = tr.ttf.targetHours || 18;
+    const avg7 = tLogs.length ? (tLogs.reduce((s, x) => s + (+x.hours || 0), 0) / tLogs.length).toFixed(1) : '—';
+    const pass7 = tLogs.filter(x => (+x.hours || 0) >= tgt).length;
+    trLines.push('肿瘤电场（TTFields）：近7次日均 ' + avg7 + 'h，达标 ' + pass7 + '/' + tLogs.length + ' 天（目标≥' + tgt + 'h/天）');
+  }
+  if (tr.steroids && (tr.steroids.enabled || (tr.steroids.steps || []).length)) {
+    const steps = tr.steroids.steps || [];
+    const curStep = steps.find(s => !s.done);
+    trLines.push('激素递减（' + (tr.steroids.drug || '地塞米松') + '）：' + (curStep ? '当前 ' + curStep.doseText : steps.length ? '已完成全部 ' + steps.length + ' 步计划' : '已开启追踪'));
+  }
+
+  return { t, label, diag: p.diagnosis || '未填', molStr, sxStr, kps: pf.kps || '未评', apName: ap ? ap.name : '未设置', allergy: p.allergy || '无', actMeds, trLines, coreLabs, epCount, symLines, mris, questions };
 }
 
 function briefingPlainText(d) {
   return [
-    '# 复诊问诊小抄（' + d.t + '）',
+    '# ✦ 胶友互助 · 微光同行｜复诊问诊小抄（' + d.t + '）',
     '患者标签：' + d.label + ' | KPS：' + d.kps + ' | 过敏：' + d.allergy,
     '诊断：' + d.diag,
     '分子分型：' + d.molStr,
     '手术时间：' + d.sxStr,
     '当前治疗阶段：' + d.apName,
+    ...(d.trLines && d.trLines.length ? ['', '【专病治疗进展】', ...d.trLines.map((x, i) => (i + 1) + '. ' + x)] : []),
     '',
     '【当前在用药物】',
     ...(d.actMeds.length ? d.actMeds.map((x, i) => (i + 1) + '. ' + x) : ['（暂无登记）']),
@@ -4525,24 +4862,29 @@ function briefingPlainText(d) {
     ...d.questions,
     '',
     '——',
-    '胶友互助 · 微光同行病友群工具（仅作就诊沟通辅助，诊疗方案以主治医生为准）'
+    '胶友互助 · 微光同行（病友群公益工具 · 仅作就诊沟通辅助，诊疗方案以主治医生为准）'
   ].join('\n');
 }
 
 function renderBriefing() {
   const d = buildBriefingData();
   let html = card('📄 一键复诊问诊小抄',
-    '<p class="small muted" style="margin:0 0 10px">自动汇总档案、在用药、近3次化验、近30天症状与影像结论，方便在5分钟门诊高效沟通或直接复制给医生。</p>' +
+    '<p class="small muted" style="margin:0 0 10px">自动汇总档案、专病治疗进度、在用药、近3次化验、近30天症状与影像结论，方便在5分钟门诊高效沟通或直接复制给医生。</p>' +
     '<label class="fldswitch" style="margin:0 0 10px"><span style="font-size:.88rem;font-weight:600">🕶 匿名脱敏模式（隐藏姓名与电话）</span>' +
     '<input type="checkbox" class="sw" data-act="brToggleAnon" ' + (BR.anon ? 'checked' : '') + '></label>' +
     '<div class="rowgap"><button class="btn" data-act="brCopy">📋 复制纯文本</button><button class="btn ghost" data-act="brPrint">🖨️ 打印一页纸</button><button class="btn plain" data-act="brFull">📱 截屏全屏看</button></div>');
 
   html += '<div class="brief-box">' +
+    '<div class="brief-brand">' +
+      '<span>' + (typeof BRAND_STAR_SVG === 'function' ? BRAND_STAR_SVG(20) : '🌟') + ' <b>胶友互助 · 微光同行</b>｜复诊问诊小抄</span>' +
+      '<span class="tiny">' + esc(d.t) + '</span>' +
+    '</div>' +
     '<h3>一、病情一句话摘要</h3>' +
     '<div><b>标签：</b>' + esc(d.label) + ' · <b>KPS：</b>' + esc(d.kps) + ' · <b>过敏：</b>' + esc(d.allergy) + '</div>' +
     '<div><b>诊断：</b>' + esc(d.diag) + '</div>' +
     '<div><b>分子：</b>' + esc(d.molStr) + '</div>' +
     '<div><b>手术：</b>' + esc(d.sxStr) + ' · <b>当前阶段：</b>' + esc(d.apName) + '</div>' +
+    (d.trLines && d.trLines.length ? '<h3>📌 专病治疗进度（放疗 / 电场 / 激素）</h3><ul style="margin:4px 0;padding-left:18px">' + d.trLines.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '') +
     '<h3>二、当前在用药物（' + d.actMeds.length + '种）</h3>' +
     (d.actMeds.length ? '<ul style="margin:4px 0;padding-left:18px">' + d.actMeds.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '<div class="muted">暂无在用药物记录</div>') +
     '<h3>三、近期血象 / 肝功变化</h3>' +
@@ -4553,7 +4895,7 @@ function renderBriefing() {
     (d.mris.length ? d.mris.map(x => '<div>• ' + esc(x) + '</div>').join('') : '<div class="muted">暂无影像记录</div>') +
     '<h3>六、本次最想问医生的问题</h3>' +
     d.questions.map(q => '<div>' + esc(q) + '</div>').join('') +
-    '<div class="tiny muted" style="margin-top:8px;border-top:1px dashed var(--line);padding-top:6px">胶友互助 · 微光同行 · 仅供就医沟通辅助，诊疗方案以主治医生为准</div>' +
+    '<div class="tiny muted" style="margin-top:10px;border-top:1px dashed var(--line);padding-top:7px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><span>✦ 胶友互助 · 微光同行（病友群）免费公益工具</span><span>仅供就医沟通辅助，诊疗方案以主治医生为准</span></div>' +
     '</div>';
   return html;
 }
@@ -4562,16 +4904,18 @@ Actions.brToggleAnon = el => { BR.anon = !!el.checked; render({ keepScroll: true
 Actions.brCopy = () => copyText(briefingPlainText(buildBriefingData()));
 Actions.brPrint = () => {
   const d = buildBriefingData();
-  const html = '<div class="prt-title">复诊问诊小抄（' + esc(d.t) + '）</div>' +
+  const hdr = typeof brandPrintHeader === 'function' ? brandPrintHeader('复诊问诊小抄（' + d.t + '）') : ('<div class="prt-title">复诊问诊小抄（' + esc(d.t) + '）</div>');
+  const html = hdr +
     '<div class="prt-row"><span>患者标签 / KPS / 过敏</span><b>' + esc(d.label + ' / KPS ' + d.kps + ' / ' + d.allergy) + '</b></div>' +
     '<div class="prt-row"><span>诊断与分子分型</span><b>' + esc(d.diag + ' · ' + d.molStr) + '</b></div>' +
     '<div class="prt-row"><span>手术与当前阶段</span><b>' + esc(d.sxStr + ' · ' + d.apName) + '</b></div>' +
+    (d.trLines && d.trLines.length ? '<div class="prt-sec">专病治疗进度</div>' + d.trLines.map(x => '<div>• ' + esc(x) + '</div>').join('') : '') +
     '<div class="prt-sec">在用药物</div>' + (d.actMeds.map(x => '<div>• ' + esc(x) + '</div>').join('') || '<div>暂无</div>') +
     '<div class="prt-sec">近3次血象/肝功</div>' + (d.coreLabs.map(x => '<div>• ' + esc(x) + '</div>').join('') || '<div>暂无</div>') +
     '<div class="prt-sec">近30天症状与近期影像</div>' + (d.symLines.concat(d.mris).map(x => '<div>• ' + esc(x) + '</div>').join('') || '<div>暂无</div>') +
     '<div class="prt-sec">想问医生的问题</div>' + d.questions.map(q => '<div>' + esc(q) + '</div>').join('') +
     '<div class="prt-sec">现场医嘱速记（就诊填写）</div><div>调整方案：___________________ 复查时间：___________________</div>' +
-    '<p class="prt-tip">胶友互助 · 微光同行病友群工具 · 仅供就医沟通辅助，具体诊疗请遵医嘱</p>';
+    '<p class="prt-tip">✦ 胶友互助 · 微光同行（病友群公益工具）· 仅供就医沟通辅助，具体诊疗请遵医嘱</p>';
   doPrint(html, '微光同行-复诊问诊小抄-' + d.t);
 };
 Actions.brFull = () => {
@@ -4667,14 +5011,14 @@ function labDetailSheet(id) {
   const custom = Object.keys(items).filter(k => k.startsWith('custom:'));
   const refKeys = Object.keys(items).filter(k => !k.startsWith('custom:'));
   if (refKeys.length) {
-    body += '<table class="tb"><tr><th>项目</th><th>数值</th><th>参考</th><th>状态</th></tr>' +
+    body += '<div class="tb-wrap"><table class="tb"><tr><th>项目</th><th>数值</th><th>参考</th><th>状态</th></tr>' +
       refKeys.map(k => {
         const st = statusOf(k, items[k]);
         return '<tr><td>' + esc(REF[k] ? REF[k].name : k) + '</td><td class="num">' + items[k] + (REF[k] ? ' <span class="tiny muted">' + REF[k].unit + '</span>' : '') + '</td>' +
           '<td class="tiny muted">' + ((st && st.ref) ? st.ref : '-') + '</td><td class="st-' + (st ? st.level : 'ok') + '">' + (st && st.text ? st.text : '正常') + '</td></tr>';
-      }).join('') + '</table>';
+      }).join('') + '</table></div>';
   }
-  if (custom.length) body += '<table class="tb" style="margin-top:6px">' + custom.map(k => '<tr><td>' + esc(k.slice(7)) + '</td><td class="num">' + items[k] + '</td><td colspan="2" class="tiny muted">自定义</td></tr>').join('') + '</table>';
+  if (custom.length) body += '<div class="tb-wrap" style="margin-top:6px"><table class="tb">' + custom.map(k => '<tr><td>' + esc(k.slice(7)) + '</td><td class="num">' + items[k] + '</td><td colspan="2" class="tiny muted">自定义</td></tr>').join('') + '</table></div>';
   if (an.tmz) {
     const tmzCls = an.tmz.level === 'danger' ? 'danger' : an.tmz.level === 'warn' ? 'warn' : 'tmz';
     body += '<div class="alert ' + tmzCls + '" style="margin-top:10px"><span class="em">💊</span><div><b>替莫唑胺血象参考：' + esc(an.tmz.cond) + '</b>' + esc(an.tmz.dose) + '<br><span class="tiny">' + esc(an.tmz.note) + '</span></div></div>';
@@ -4817,8 +5161,8 @@ const ocrTmp = { imgs: [], text: '' };
 Actions.labOcr = () => {
   ocrTmp.imgs = []; ocrTmp.text = '';
   openSheet('<div class="sheet-head"><b>拍照 / 粘贴识别化验单</b><button type="button" class="xbtn" data-act="modalClose">✕</button></div><div class="pad">' +
-    '<div class="rowgap"><button class="btn" type="button" data-act="ocrCam">📷 拍照</button><button class="btn ghost" type="button" data-act="ocrPick">🖼 从相册选</button><button class="btn plain" type="button" data-act="ocrPasteMode">📋 粘贴微信/相册文字</button></div>' +
-    '<p class="tiny muted" style="margin:6px 0 0">提示：手机若处于离线或模型下载较慢，推荐用手机相册自带识字或微信长按提取化验单文字后点「粘贴文字」，零等待秒填表。</p>' +
+    '<div class="rowgap"><button class="btn" type="button" data-act="ocrPasteMode">📋 粘贴微信/相册文字（最快）</button><button class="btn ghost" type="button" data-act="ocrCam">📷 拍照</button><button class="btn ghost" type="button" data-act="ocrPick">🖼 从相册选</button></div>' +
+    '<p class="tiny muted" style="margin:6px 0 0">推荐优先用微信长按或手机相册提取化验单文字后点「粘贴微信/相册文字」，零等待秒填表；照片识别首次需联网加载模型。</p>' +
     '<div id="ocrPrev" class="strip" style="margin-top:10px"></div>' +
     '<div id="ocrProg" class="small muted" style="margin-top:8px"></div>' +
     '<div id="ocrTextWrap" style="display:none;margin-top:10px"><textarea id="ocrText" rows="9" class="inp" style="font-size:.84rem" placeholder="识别或粘贴的化验单文字在此，可手动修改"></textarea>' +
@@ -5931,19 +6275,19 @@ function costDetailSheet(id) {
   const tl = x.tlId ? byId(S.timeline, x.tlId) : null;
   const subs = x.sub || [];
   const subSum = subs.reduce((s, s2) => s + (+s2.amount || 0), 0);
-  let body = '<table class="tb"><tr><th style="width:30%">日期</th><td>' + esc(x.date) + '</td></tr>' +
+  let body = '<div class="tb-wrap"><table class="tb"><tr><th style="width:30%">日期</th><td>' + esc(x.date) + '</td></tr>' +
     '<tr><th>分类</th><td>' + esc(x.cat) + '</td></tr><tr><th>金额</th><td><b style="color:var(--primary);font-size:1.1rem">¥' + (+x.amount).toLocaleString() + '</b></td></tr>' +
     (getPhase(x.phaseId) ? '<tr><th>阶段</th><td>' + phaseTag(x.phaseId) + '</td></tr>' : '') +
     (tl ? '<tr><th>关联记录</th><td><span class="card-a link" data-act="costJumpTl" data-id="' + tl.id + '">🏥 ' + esc(tl.title) + '（' + fmtDay(tl.date) + '）›</span></td></tr>' : '') +
-    (x.note ? '<tr><th>备注</th><td>' + esc(x.note) + '</td></tr>' : '') + '</table>';
+    (x.note ? '<tr><th>备注</th><td>' + esc(x.note) + '</td></tr>' : '') + '</table></div>';
   body += '<div class="fhead" style="margin-left:0">🧮 子费用明细（多次记录 · 自动汇总）</div>';
   if (!subs.length) body += '<p class="small muted">暂无子费用。一笔大花费可拆成护工费、餐食费、耗材费等多笔，随记随加，总金额自动更新。</p>';
   else {
-    body += '<table class="tb"><tr><th>日期</th><th>类型</th><th>说明</th><th>金额</th><th></th></tr>' + subs.map(sb =>
+    body += '<div class="tb-wrap"><table class="tb"><tr><th>日期</th><th>类型</th><th>说明</th><th>金额</th><th></th></tr>' + subs.map(sb =>
       '<tr><td>' + esc(sb.date || '') + '</td><td><span class="chip blue">' + esc(sb.cat || '其他') + '</span></td><td>' + esc(sb.label || '') + (sb.note ? '<div class="tiny muted">' + esc(sb.note) + '</div>' : '') + '</td>' +
       '<td class="num">¥' + (+sb.amount || 0).toLocaleString() + '</td>' +
       '<td><span class="rowgap"><button class="chip" data-act="costSubEdit" data-id="' + x.id + '" data-sid="' + sb.id + '">改</button><button class="chip" data-act="costSubDel" data-id="' + x.id + '" data-sid="' + sb.id + '">删</button></span></td></tr>').join('') +
-      '<tr><th colspan="3">合计（自动计入总花费）</th><th class="num">¥' + subSum.toLocaleString() + '</th><th></th></tr></table>';
+      '<tr><th colspan="3">合计（自动计入总花费）</th><th class="num">¥' + subSum.toLocaleString() + '</th><th></th></tr></table></div>';
     if (Math.abs(subSum - (+x.amount)) > 0.01) body += '<p class="tiny muted">⚠️ 子费用合计 ¥' + subSum.toLocaleString() + ' 与当前金额 ¥' + (+x.amount).toLocaleString() + ' 不一致；添加/修改子费用时会自动按合计更新。</p>';
   }
   body += '<div class="rowgap" style="margin:8px 0 0"><button class="btn ghost mini" data-act="costSubNew" data-id="' + x.id + '">＋ 添加子费用</button></div>';
@@ -6078,7 +6422,7 @@ Actions.fileDetail = el => {
     (x.note ? '<tr><th>备注</th><td>' + esc(x.note) + '</td></tr>' : '') + '</table>';
   (x.images || []).forEach((u, i) => {
     if (typeof u === 'string' && u.startsWith('data:image')) body += '<div style="margin-top:10px"><img src="' + u + '" style="width:100%;border-radius:12px;border:1px solid var(--line);cursor:pointer" data-act="lb" data-s="fd' + x.id + '" data-i="' + i + '"></div>';
-    else body += '<div class="rowgap" style="margin-top:10px"><a class="btn ghost" href="' + u + '" download="' + esc(x.name) + '-' + (i + 1) + '.pdf">⬇️ 打开/下载文件 ' + (i + 1) + '</a></div>';
+    else body += '<div class="rowgap" style="margin-top:10px"><button type="button" class="btn ghost" data-act="fileDl" data-id="' + x.id + '" data-i="' + i + '">⬇️ 打开/下载文件 ' + (i + 1) + '</button></div>';
   });
   stripMap['fd' + x.id] = x.images || [];
   body += '<div class="rowgap" style="margin-top:12px">' +
@@ -6087,6 +6431,22 @@ Actions.fileDetail = el => {
     '<button class="btn plain" data-act="fileDel" data-id="' + x.id + '">删除</button></div>' +
     '<div id="fileOcrOut" style="margin-top:10px"></div>';
   openSheet('<div class="sheet-head"><b>' + esc(x.name) + '</b><button type="button" class="xbtn" data-act="modalClose">✕</button></div><div class="pad">' + body + '</div>');
+};
+Actions.fileDl = async el => {
+  const x = byId(S.files, el.dataset.id);
+  const u = x && (x.images || [])[+el.dataset.i];
+  if (!u) return;
+  const m = /^data:([^;]+);/.exec(u);
+  const ext = m && m[1] === 'application/pdf' ? 'pdf' : ((m && m[1].split('/')[1]) || 'bin').replace(/[^a-z0-9]/gi, '');
+  const fname = (x.name || '资料') + '-' + ((+el.dataset.i) + 1) + '.' + ext;
+  if (typeof isNativeApp === 'function' && isNativeApp() && typeof nativeShareDataUrl === 'function') {
+    await nativeShareDataUrl(fname, u);
+    return;
+  }
+  const a = document.createElement('a');
+  a.href = u; a.download = fname;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => a.remove(), 1000);
 };
 Actions.fileOcr = el => {
   const x = byId(S.files, el.dataset.id);
@@ -6546,7 +6906,8 @@ function pcRender() {
       : '<div class="pc-date" style="font-size:.86rem">可在「患者端 → 记忆守护」填写家人电话</div>') +
     (id.address ? '<div class="pc-date" style="margin-top:8px;font-size:.84rem">🏠 ' + esc(id.address) + '</div>' : '') +
     (id.allergy ? '<div class="pc-date" style="margin-top:4px;font-size:.84rem">⚠️ 过敏：' + esc(id.allergy) + '</div>' : '') + '</div>';
-  html += '<div class="pc-sooth" id="pcSooth"></div>';
+  html += '<div class="pc-sooth" id="pcSooth"></div>' +
+    '<div class="pc-brand">✦ 胶友互助 · 微光同行 · 陪你稳稳走过每一天</div>';
   el.innerHTML = html;
 }
 Actions.pcCk = el => {
@@ -6568,13 +6929,14 @@ Actions.pcPrint = () => {
   const id = effectiveIdentity();
   const sched = (S.schedule || []).filter(x => x.on !== false).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
   const plan = todayMedPlan();
-  doPrint('<div class="prt-title">我的今日提示卡</div>' +
+  const hdr = typeof brandPrintHeader === 'function' ? brandPrintHeader('我的今日提示卡') : '<div class="prt-title">我的今日提示卡</div>';
+  doPrint(hdr +
     '<div class="prt-row"><span>日期</span><b>' + esc(t) + ' ' + weekday(t) + '</b></div>' +
     sched.map(x => '<div class="prt-row"><span>' + esc(x.time) + '</span><b>' + esc(x.title) + '</b></div>').join('') +
     (plan.length ? '<div class="prt-title" style="font-size:17px;margin-top:16px">今天要吃的药</div>' + plan.map(x => '<div class="prt-row"><span>' + esc(x.time) + '</span><b>' + esc(x.m.name) + ' ' + esc(x.m.dose || '') + '</b></div>').join('') : '') +
     ((id.contactName || id.contactPhone) ? '<div class="prt-title" style="font-size:17px;margin-top:16px">家人电话</div><div class="prt-row"><span>' + esc(id.contactName || '家人') + '</span><b>' + esc(id.contactPhone || '') + '</b></div>' +
     (id.contactName2 || id.contactPhone2 ? '<div class="prt-row"><span>' + esc(id.contactName2 || '备用联系人') + '</span><b>' + esc(id.contactPhone2 || '') + '</b></div>' : '') : '') +
-    '<p class="prt-tip">胶友互助 · 微光同行病友群工具 · 提示卡仅供参考，用药请遵医嘱</p>', '微光同行-每日提示卡');
+    '<p class="prt-tip">✦ 胶友互助 · 微光同行（病友群公益工具）· 提示卡仅供参考，用药请遵医嘱</p>', '微光同行-每日提示卡');
 };
 
 /* ---------- 安抚模式（单状态机递归 setTimeout：吸气4秒 / 呼气6秒） ---------- */
@@ -6588,7 +6950,8 @@ Actions.soothOpen = () => {
     '<div class="ck2" id="soothClock">' + nowTime() + '</div>' +
     '<div class="br" id="soothBr">吸…气</div>' +
     '<div class="ph" id="soothPh"></div>' +
-    '<div class="tiny" style="color:#7fa8a2;margin-top:20px">跟着光圈呼吸 · 吸气4秒 · 呼气6秒</div></div>';
+    '<div class="tiny" style="color:#7fa8a2;margin-top:20px">跟着光圈呼吸 · 吸气4秒 · 呼气6秒</div>' +
+    '<div class="pc-brand" style="margin-top:28px">✦ 胶友互助 · 微光同行（病友群公益陪伴）</div></div>';
 
   const br = $('#soothe #soothBr'), ph = $('#soothe #soothPh');
   const msgs = S.soothing && S.soothing.length ? S.soothing : DEFAULT_SOOTHING;
@@ -6703,13 +7066,14 @@ Actions.memEdit = () => {
 /* 仅打印随身应急卡：严格剥离家庭贵重物品与存放位置 */
 Actions.pcPrintMem = () => {
   const id = effectiveIdentity();
-  doPrint('<div class="prt-title">应急随身防走失卡</div>' +
+  const hdr = typeof brandPrintHeader === 'function' ? brandPrintHeader('应急随身防走失卡') : '<div class="prt-title">应急随身防走失卡</div>';
+  doPrint(hdr +
     [['姓名', id.name], ['出生', id.birth], ['血型', id.blood], ['区域/住址', id.address], ['病情', id.diagnosis], ['过敏', id.allergy],
     ['紧急联系人', [id.contactName, id.contactPhone].filter(Boolean).join(' ')],
     ['备用联系人', [id.contactName2, id.contactPhone2].filter(Boolean).join(' ')]]
       .filter(x => x[1] && String(x[1]).trim()).map(x => '<div class="prt-row"><span>' + esc(x[0]) + '</span><b>' + esc(x[1]) + '</b></div>').join('') +
     (id.note ? '<p class="prt-tip">' + esc(id.note) + '</p>' : '') +
-    '<p class="prt-tip">如果您遇到我迷路或不适，请帮助联系上方家人，万分感谢！ · 胶友互助 微光同行病友群工具</p>', '微光同行-随身防走失卡');
+    '<p class="prt-tip">如果您遇到我迷路或不适，请帮助联系上方家人，万分感谢！ · ✦ 胶友互助 · 微光同行（病友群公益工具）</p>', '微光同行-随身防走失卡');
 };
 
 /* 单独打印重要物品位置清单：仅供家属在家归档保管 */
@@ -6717,12 +7081,13 @@ Actions.pcPrintItems = () => {
   const id = effectiveIdentity();
   const items = (S.memory && S.memory.items) || [];
   if (!items.length) { toast('暂无可打印的重要物品记录', 'warn'); return; }
-  doPrint('<div class="prt-title">家庭重要物品位置清单（家属留存版）</div>' +
+  const hdr = typeof brandPrintHeader === 'function' ? brandPrintHeader('家庭重要物品位置清单（家属留存版）') : '<div class="prt-title">家庭重要物品位置清单（家属留存版）</div>';
+  doPrint(hdr +
     '<p class="prt-tip" style="color:#b91c1c;font-weight:700">⚠️ 本清单包含家庭证件与财物存放位置，仅供家属在家妥善保管，切勿放入患者随身口袋！</p>' +
     (id.name ? '<div class="prt-row"><span>患者/户主</span><b>' + esc(id.name) + '</b></div>' : '') +
     '<div class="prt-row"><span>整理日期</span><b>' + esc(todayStr()) + '</b></div>' +
     items.map(x => '<div class="prt-row"><span>' + esc(x.title) + '</span><b>' + esc(x.place || '未填位置') + (x.note ? '（' + esc(x.note) + '）' : '') + '</b></div>').join('') +
-    '<p class="prt-tip">胶友互助 · 微光同行病友群工具</p>', '微光同行-家庭重要物品清单');
+    '<p class="prt-tip">✦ 胶友互助 · 微光同行（病友群公益工具）</p>', '微光同行-家庭重要物品清单');
 };
 
 Actions.memItemNew = () => openMemItemForm(null);
@@ -6879,13 +7244,13 @@ function renderKbArticlesHtml() {
 
 function renderKnowledge() {
   const segs = [
-    ['pathway', '🗺️ 治疗路线'],
-    ['symptoms', '🩺 症状速查'],
-    ['care', '🌿 护理禁忌'],
-    ['articles', '📚 专题库']
+    ['pathway', '🗺️', '治疗路线'],
+    ['symptoms', '🩺', '症状速查'],
+    ['care', '🌿', '护理禁忌'],
+    ['articles', '📚', '专题库']
   ];
   let html = '<div class="seg">' + segs.map(s =>
-    '<button type="button" class="seg-btn' + (KBQ.tab === s[0] ? ' on' : '') + '" data-act="kbTab" data-tab="' + s[0] + '">' + s[1] + '</button>').join('') + '</div>';
+    '<button type="button" class="seg-btn' + (KBQ.tab === s[0] ? ' on' : '') + '" data-act="kbTab" data-tab="' + s[0] + '"><span class="seg-ic">' + s[1] + '</span><span>' + s[2] + '</span></button>').join('') + '</div>';
 
   if (KBQ.tab === 'pathway') {
     html += renderPathwaySection(true);
@@ -6912,7 +7277,7 @@ function renderKnowledge() {
       '<button type="button" class="chip" data-act="kbJumpSec" data-target="#sec-mridiff">🩻 假性进展鉴别卡</button></div>';
 
     /* 1) 个体化关联提醒 + 36 词交互式禁忌查询引擎 */
-    html += '<div id="sec-taboo"></div>';
+    html += '<div id="sec-taboo" class="sec-anchor"></div>';
     if (personal.length) {
       html += card('📌 与当前在用药 / 血象直接相关的注意（' + personal.length + '条）',
         '<p class="tiny muted" style="margin:0 0 8px">系统已自动扫描在用药、近 30 天血常规与分型档案，置顶最应规避的饮食与药物冲突：</p>' +
@@ -6933,16 +7298,16 @@ function renderKnowledge() {
       '<div class="fwrap" style="padding:8px 4px">' +
       '<ul class="small" style="margin:0 0 10px;padding-left:18px;line-height:1.75">' +
       DIET_DRUG_TABOOS.mediterraneanChecklist.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
-      '<table class="tb"><tr><th>适用情形</th><th>常见特医食品方向（遵医生/营养科）</th></tr>' +
+      '<div class="tb-wrap"><table class="tb"><tr><th>适用情形</th><th>常见特医食品方向（遵医生/营养科）</th></tr>' +
       DIET_DRUG_TABOOS.medicalFoods.map(f => '<tr><td class="wrap">' + esc(f.cond) + '</td><td class="wrap">' + esc(f.opt) + '</td></tr>').join('') +
-      '</table></div></details>');
+      '</table></div></div></details>');
 
     /* 2) 6 大可打卡康复护理包 */
-    html += '<div id="sec-carepacks"></div><div class="sec-title">🌿 6大场景康复与居家护理包（可打勾 · 一键进日程）</div>';
+    html += '<div id="sec-carepacks" class="sec-anchor"></div><div class="sec-title">🌿 6大场景康复与居家护理包（可打勾 · 一键进日程）</div>';
     html += renderCarePacksHtml();
 
     /* 3) 假性进展 / 坏死交互鉴别卡 & 6 类 MRI 对比表 */
-    html += '<div id="sec-mridiff"></div>';
+    html += '<div id="sec-mridiff" class="sec-anchor"></div>';
     html += renderMriDiffSection(true);
   } else {
     html += card('📚 专病科普与自定义知识库',
@@ -6987,6 +7352,8 @@ function afterKnowledge() {
 Actions.kbTab = el => { KBQ.tab = el.dataset.tab || 'pathway'; render({ keepScroll: false }); };
 Actions.kbSymCat = el => { KBQ.symCat = el.dataset.cat || ''; render({ keepScroll: true }); };
 Actions.kbJumpSec = el => {
+  const bar = el.closest('.anchor-bar');
+  if (bar) $$('.chip', bar).forEach(c => c.classList.toggle('on', c === el));
   const t = $(el.dataset.target);
   if (t && t.scrollIntoView) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
@@ -7089,13 +7456,14 @@ function renderSettings() {
 
   html += '<div class="sec-title">数据管理（仅存本机，请定期备份）</div>';
   html += card('',
+    '<div class="tiny muted" style="padding:2px 2px 6px;line-height:1.55">💡 新版覆盖安装不会丢数据；<b>卸载重装或换手机会清空本机数据</b>，换机前请先导出 JSON。</div>' +
     '<div class="setrow" data-act="expJson"><span class="ic">📤</span><div class="bd"><div class="tt">导出全部数据（JSON · 含照片）</div><div class="sub">' + esc(bkDesc) + '</div></div><span class="ar">›</span></div>' +
     '<div class="setrow" data-act="expJsonLite"><span class="ic">📤</span><div class="bd"><div class="tt">导出轻量备份（JSON · 不含照片）</div><div class="sub">体积小，适合每周高频存微信收藏；同机恢复可保留原照片</div></div><span class="ar">›</span></div>' +
-    '<div class="setrow" data-act="impJson"><span class="ic">📥</span><div class="bd"><div class="tt">导入备份（JSON）</div><div class="sub">兼容 V1.x 与 V2.0 备份，覆盖前自动确认并无损迁移</div></div><span class="ar">›</span></div>' +
+    '<div class="setrow" data-act="impJson"><span class="ic">📥</span><div class="bd"><div class="tt">导入备份（JSON）</div><div class="sub">兼容 V1.x 与 V2.x 备份，覆盖前自动确认并无损迁移</div></div><span class="ar">›</span></div>' +
     '<div class="setrow" data-act="snapNew"><span class="ic">🗄️</span><div class="bd"><div class="tt">存档快照</div><div class="sub">在本机创建/恢复/下载重大节点存档点</div></div><span class="ar">›</span></div>' +
     '<div class="setrow" data-act="labCsv2"><span class="ic">🩸</span><div class="bd"><div class="tt">导出检查记录 CSV</div><div class="sub">含 UTF-8 BOM，Excel 双击不乱码</div></div><span class="ar">›</span></div>' +
     '<div class="setrow" data-act="costCsv2"><span class="ic">💰</span><div class="bd"><div class="tt">导出花费台账 CSV</div><div class="sub">Excel 可打开，含分类与明细合计</div></div><span class="ar">›</span></div>' +
-    '<div class="setrow" data-act="loadSample"><span class="ic">🧪</span><div class="bd"><div class="tt">载入 V2.0 示例数据</div><div class="sub">陈建国先生家的完整演示病程（会并入当前数据，之后可清空）</div></div><span class="ar">›</span></div>' +
+    '<div class="setrow" data-act="loadSample"><span class="ic">🧪</span><div class="bd"><div class="tt">载入 ' + esc(APP_VERSION) + ' 示例数据</div><div class="sub">陈建国先生家的完整演示病程（会并入当前数据，体验后可清空）</div></div><span class="ar">›</span></div>' +
     '<div class="setrow" data-act="wipeAll"><span class="ic">🗑️</span><div class="bd"><div class="tt" style="color:var(--danger)">清空全部数据</div><div class="sub">不可恢复，请先导出备份</div></div><span class="ar">›</span></div>');
 
   html += '<div class="sec-title">显示</div>';
@@ -7105,17 +7473,25 @@ function renderSettings() {
   if (typeof isNativeApp === 'function' && isNativeApp()) {
     html += '<div class="sec-title">手机提醒与原生适配（Android App）</div>';
     html += card('',
-      '<label class="fldswitch" style="margin:0 0 8px"><span style="font-size:.96rem;font-weight:600">🔔 每日 / 周期吃药准点通知提醒</span><input type="checkbox" class="sw" data-act="medNotifyToggle" ' + (S.settings.medNotify ? 'checked' : '') + '></label>' +
-      '<div class="tiny muted" style="margin-bottom:8px;line-height:1.55">自动按在用药品时刻排程 14 天通知（5+23 休药期与停用药品不打扰）；为保护隐私，锁屏仅显示药名与剂量，不出现患者姓名。</div>' +
-      '<div class="rowgap"><button class="btn ghost mini" data-act="medNotifySync">🔄 立即刷新提醒排程</button>' +
-      '<button class="btn plain mini" data-act="medNotifyTest">🔔 发送测试通知</button></div>');
+      '<label class="fldswitch" style="margin:0 0 8px"><span style="font-size:.96rem;font-weight:600">🔔 每日 / 周期吃药与复查准点通知</span><input type="checkbox" class="sw" data-act="medNotifyToggle" ' + (S.settings.medNotify ? 'checked' : '') + '></label>' +
+      '<div class="tiny muted" style="margin-bottom:8px;line-height:1.55">自动按在用药品时刻与重要日期节点滚动排程 35 天通知（5+23 休药期与停用药品不打扰）；为保护隐私，锁屏仅显示药名或节点，绝不出现患者姓名。</div>' +
+      '<div class="rowgap"><button class="btn ghost mini" data-act="medNotifySync">🔄 刷新 35 天排程</button>' +
+      '<button class="btn plain mini" data-act="medNotifyTest">🔔 测试通知</button>' +
+      '<button class="btn plain mini" data-act="medExactAlarm">⏱ 精确闹钟权限</button></div>');
   }
 
-  html += '<div class="sec-title">关于</div>';
+  const brandStar = typeof BRAND_STAR_SVG === 'function' ? BRAND_STAR_SVG(38) : '<span style="font-size:2rem">🌟</span>';
+  const brandTagline = typeof BRAND_META !== 'undefined' ? BRAND_META.tagline : '病友家庭共建 · 永久免费 · 零广告 · 数据纯本地';
+  html += '<div class="sec-title">关于与病友社群</div>';
   html += card('',
-    '<div style="text-align:center;padding:6px 0 10px"><div style="font-size:2.1rem">🌟</div><b style="font-size:1.05rem">' + esc(APP_NAME) + '</b>' +
-    '<div class="tiny muted" style="margin-top:4px">' + esc(APP_VERSION) + ' · <span class="chip amber" style="font-size:.7rem">' + esc(APP_BRAND) + '</span></div></div>' +
-    '<div class="setrow" data-act="showHelp"><span class="ic">📖</span><div class="bd"><div class="tt">使用指南（3分钟上手）</div><div class="sub">V2.0 治疗路线、专病追踪、问诊小抄与数据说明</div></div><span class="ar">›</span></div>' +
+    '<div class="brand-card">' +
+      '<div class="rowgap" style="align-items:center;gap:10px">' + brandStar +
+      '<div><div style="font-size:1.04rem;font-weight:800">' + esc(APP_NAME) + ' <span class="chip amber" style="font-size:.7rem;vertical-align:1px">' + esc(APP_VERSION) + '</span></div>' +
+      '<div class="tiny" style="color:var(--primary-dark);font-weight:700;margin-top:2px">✦ ' + esc(APP_BRAND) + '（病友群公益出品）</div></div></div>' +
+      '<div class="tiny muted" style="margin-top:7px">' + esc(brandTagline) + '</div>' +
+    '</div>' +
+    '<div class="setrow" data-act="showCommunity"><span class="ic">💛</span><div class="bd"><div class="tt">关注「胶友互助 · 微光同行」官方社群与分享</div><div class="sub">微信公众号「胶友互助」· 小红书「只道寻常」· 一键免费分享给病友</div></div><span class="ar">›</span></div>' +
+    '<div class="setrow" data-act="showHelp"><span class="ic">📖</span><div class="bd"><div class="tt">使用指南（3分钟上手）</div><div class="sub">' + esc(APP_VERSION) + ' 治疗路线、专病追踪、问诊小抄与数据说明</div></div><span class="ar">›</span></div>' +
     '<div class="setrow" data-act="showDisclaimer"><span class="ic">⚖️</span><div class="bd"><div class="tt">隐私与免责声明</div><div class="sub">数据仅存本机；不构成医疗建议</div></div><span class="ar">›</span></div>');
   return html;
 }
@@ -7243,6 +7619,7 @@ Actions.medNotifyToggle = async el => {
 };
 Actions.medNotifySync = () => { if (typeof syncMedNotifications === 'function') syncMedNotifications(false); };
 Actions.medNotifyTest = () => { if (typeof testMedNotification === 'function') testMedNotification(); };
+Actions.medExactAlarm = () => { if (typeof requestExactAlarmSetting === 'function') requestExactAlarmSetting(); };
 
 function expJson(lite) {
   S.settings = S.settings || {};
@@ -7312,6 +7689,7 @@ Actions.impJson = () => {
         confirmSheet('导入将<b>覆盖</b>当前全部数据（' + new Date(data.createdAt || Date.now()).toLocaleString() + ' 的备份，含 ' + (data.labs || []).length + ' 条检查等）。确定继续？' + tipLite, () => {
           const kept = hasOmitted ? preserveLocalMediaOnLiteImport(data, S) : 0;
           S = migrateV1ToV2(data);
+          S.settings.isSample = false;
           ensureDefaults();
           saveNow(); render();
           toast(kept ? ('导入成功 ✓（保留本机原有 ' + kept + ' 个附件）') : '导入成功并已兼容升级 ✓');
@@ -7374,7 +7752,7 @@ Actions.labCsv2 = () => Actions.labCsv();
 Actions.costCsv2 = () => Actions.costCsv();
 
 Actions.loadSample = () => {
-  confirmSheet('载入 V2.0 示例数据（陈建国先生家的完整演示病程）到当前数据中？示例数据用于了解功能，之后可清空。', () => {
+  confirmSheet('载入 ' + esc(APP_VERSION) + ' 示例数据（陈建国先生家的完整演示病程）到当前数据中？示例数据用于了解功能，体验后可在首页或「我的」一键清空。', () => {
     const sd = sampleData();
     ['phases', 'labs', 'meds', 'medLogs', 'symptoms', 'timeline', 'costs', 'memos', 'dates'].forEach(k => { S[k] = (S[k] || []).concat(sd[k]); });
     if (!S.patient.name) S.patient = sd.patient;
@@ -7382,14 +7760,17 @@ Actions.loadSample = () => {
       S.treatments = sd.treatments;
     }
     if (!S.memory.items.length) S.memory = sd.memory;
+    S.settings = S.settings || {};
+    S.settings.isSample = true;
     S.initialized = true;
-    save(); closeModal(); render(); toast('V2.0 示例数据已载入');
+    save(); closeModal(); render(); toast(APP_VERSION + ' 示例数据已载入');
   }, '载入', false);
 };
 Actions.wipeAll = () => {
   confirmSheet('⚠️ 将清空全部数据且不可恢复！确定前请确认已导出备份。', () => {
     confirmSheet('再次确认：真的要清空全部数据吗？', () => {
       S = defaultState();
+      S.settings.isSample = false;
       ensureDefaults(); saveNow(); render(); toast('已清空');
     }, '全部清空');
   }, '继续', true);
@@ -7563,12 +7944,15 @@ async function boot() {
   if (!S.initialized) showWelcome();
 }
 function showWelcome() {
-  openSheet('<div class="pad" style="text-align:center;padding-top:22px">' +
-    '<div style="font-size:2.7rem">🌟</div><b style="font-size:1.2rem">欢迎使用微光同行护理台 ' + esc(APP_VERSION) + '</b>' +
-    '<p class="small muted" style="margin:10px 0 4px">专为胶质瘤病友家庭打造的<b>免费全周期护理与复诊导航工具</b><br>规范治疗路线 · 血象用药闭环 · 20类症状分诊 · 一键复诊小抄</p>' +
-    '<p class="tiny muted" style="margin:0 0 14px">🔒 所有数据仅保存在本机，不上传任何服务器<br>⚕️ 工具不构成医疗建议，请务必遵从主治医生意见</p>' +
+  const star = typeof BRAND_STAR_SVG === 'function' ? BRAND_STAR_SVG(52) : '<div style="font-size:2.7rem">🌟</div>';
+  openSheet('<div class="pad" style="text-align:center;padding-top:18px">' +
+    '<div style="margin-bottom:8px">' + star + '</div>' +
+    '<b style="font-size:1.18rem">欢迎使用微光同行护理台 ' + esc(APP_VERSION) + '</b>' +
+    '<div class="tiny" style="color:var(--primary);font-weight:700;margin-top:4px">✦ 胶友互助 · 微光同行（病友群公益共创）</div>' +
+    '<p class="small muted" style="margin:10px 0 6px">专为胶质瘤病友家庭打造的<b>永久免费 · 无广告</b>全周期护理工具<br>规范治疗路线 · 血象用药闭环 · 20类症状分诊 · 一键复诊小抄</p>' +
+    '<p class="tiny muted" style="margin:0 0 14px">🔒 所有数据仅保存在您的手机本地，绝不上传任何服务器<br>⚕️ 工具不构成医疗建议，一切诊疗请遵从主治医生意见</p>' +
     '<button class="btn block" style="margin-bottom:9px" data-act="welProfile">1️⃣ 先完善患者专病档案</button>' +
-    '<button class="btn ghost block" style="margin-bottom:9px" data-act="welSample">🧪 载入 V2.0 示例数据看看</button>' +
+    '<button class="btn ghost block" style="margin-bottom:9px" data-act="welSample">🧪 载入 ' + esc(APP_VERSION) + ' 示例数据看看</button>' +
     '<button class="btn plain block" data-act="welStart">直接开始使用</button></div>');
 }
 Actions.welProfile = () => { S.initialized = true; save(); closeModal(); setTimeout(() => Actions.profileEdit(), 220); };
@@ -7578,8 +7962,10 @@ Actions.welSample = () => {
   S.patient = sd.patient;
   S.treatments = sd.treatments;
   S.memory = sd.memory;
+  S.settings = S.settings || {};
+  S.settings.isSample = true;
   S.initialized = true;
-  save(); closeModal(); render(); toast('示例数据已载入，可在“我的”中随时清空');
+  save(); closeModal(); render(); toast('示例数据已载入，体验后可一键清空');
 };
 Actions.welStart = () => { S.initialized = true; save(); closeModal(); toast('开始使用吧！建议先完善患者档案'); };
 document.addEventListener('DOMContentLoaded', boot);

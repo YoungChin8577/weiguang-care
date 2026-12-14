@@ -18,6 +18,7 @@ const out = join(root, 'dist', OUT_NAME);
 const scripts = [
   'core',
   'native',
+  'brand',
   'clinical',
   'lab-parser',
   'data-guides',

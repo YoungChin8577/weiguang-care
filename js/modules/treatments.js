@@ -67,7 +67,7 @@ Actions.rtEdit = () => {
   openForm({
     title: '放疗进度设置',
     fields: [
-      { key: 'enabled', label: '启用放疗进度追踪', type: 'switch', value: rt.enabled !== false },
+      { key: 'enabled', label: '启用放疗进度追踪', type: 'switch', value: true },
       { key: 'tech', label: '放疗技术', type: 'select', options: ['VMAT 旋转调强', 'IMRT 调强放疗', 'TOMO 螺旋断层', '大分割短程放疗', '质子放疗', '射波刀 / 伽马刀', '其他'], value: rt.tech || 'VMAT 旋转调强' },
       { key: 'totalDose', label: '总剂量（选填）', type: 'text', value: rt.totalDose || '', placeholder: '如 60 Gy / 40 Gy' },
       { key: 'totalFractions', label: '计划总次数', type: 'number', value: rt.totalFractions || 30, required: true },
@@ -79,10 +79,12 @@ Actions.rtEdit = () => {
       { key: 'note', label: '备注', type: 'textarea', rows: 2, value: rt.note || '' }
     ],
     onSubmit: d => {
+      const totalF = Math.max(1, +d.totalFractions || 30);
+      const doneF = Math.min(totalF, Math.max(0, +d.doneFractions || 0));
       S.treatments.rt = {
         enabled: !!d.enabled, tech: d.tech, totalDose: d.totalDose.trim(),
-        totalFractions: Math.max(1, +d.totalFractions || 30),
-        doneFractions: Math.max(0, +d.doneFractions || 0),
+        totalFractions: totalF,
+        doneFractions: doneF,
         startDate: d.startDate, endDate: d.endDate, syncTmz: !!d.syncTmz,
         hospital: d.hospital.trim(), note: d.note.trim()
       };
@@ -137,8 +139,10 @@ Actions.ttfLog = () => {
   });
 };
 Actions.ttfDelLog = el => {
-  delById(S.treatments.ttf.logs, el.dataset.id);
-  save(); render({ keepScroll: true }); toast('已删除');
+  confirmSheet('确定删除这条电场佩戴记录吗？', () => {
+    delById(S.treatments.ttf.logs, el.dataset.id);
+    save(); render({ keepScroll: true }); toast('已删除');
+  });
 };
 
 Actions.stAddStep = () => {
@@ -163,6 +167,8 @@ Actions.stToggleStep = el => {
   save(); render({ keepScroll: true });
 };
 Actions.stDelStep = el => {
-  delById(S.treatments.steroids.steps, el.dataset.id);
-  save(); render({ keepScroll: true }); toast('已删除');
+  confirmSheet('确定删除该激素递减阶段吗？', () => {
+    delById(S.treatments.steroids.steps, el.dataset.id);
+    save(); render({ keepScroll: true }); toast('已删除');
+  });
 };

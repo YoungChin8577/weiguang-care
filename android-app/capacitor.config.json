@@ -4,7 +4,8 @@
   "webDir": "www",
   "android": {
     "allowMixedContent": true,
-    "backgroundColor": "#f4f6f5"
+    "backgroundColor": "#f4f6f5",
+    "adjustMarginsForEdgeToEdge": "force"
   },
   "plugins": {
     "LocalNotifications": {

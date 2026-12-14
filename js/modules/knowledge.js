@@ -116,13 +116,13 @@ function renderKbArticlesHtml() {
 
 function renderKnowledge() {
   const segs = [
-    ['pathway', '🗺️ 治疗路线'],
-    ['symptoms', '🩺 症状速查'],
-    ['care', '🌿 护理禁忌'],
-    ['articles', '📚 专题库']
+    ['pathway', '🗺️', '治疗路线'],
+    ['symptoms', '🩺', '症状速查'],
+    ['care', '🌿', '护理禁忌'],
+    ['articles', '📚', '专题库']
   ];
   let html = '<div class="seg">' + segs.map(s =>
-    '<button type="button" class="seg-btn' + (KBQ.tab === s[0] ? ' on' : '') + '" data-act="kbTab" data-tab="' + s[0] + '">' + s[1] + '</button>').join('') + '</div>';
+    '<button type="button" class="seg-btn' + (KBQ.tab === s[0] ? ' on' : '') + '" data-act="kbTab" data-tab="' + s[0] + '"><span class="seg-ic">' + s[1] + '</span><span>' + s[2] + '</span></button>').join('') + '</div>';
 
   if (KBQ.tab === 'pathway') {
     html += renderPathwaySection(true);
@@ -149,7 +149,7 @@ function renderKnowledge() {
       '<button type="button" class="chip" data-act="kbJumpSec" data-target="#sec-mridiff">🩻 假性进展鉴别卡</button></div>';
 
     /* 1) 个体化关联提醒 + 36 词交互式禁忌查询引擎 */
-    html += '<div id="sec-taboo"></div>';
+    html += '<div id="sec-taboo" class="sec-anchor"></div>';
     if (personal.length) {
       html += card('📌 与当前在用药 / 血象直接相关的注意（' + personal.length + '条）',
         '<p class="tiny muted" style="margin:0 0 8px">系统已自动扫描在用药、近 30 天血常规与分型档案，置顶最应规避的饮食与药物冲突：</p>' +
@@ -170,16 +170,16 @@ function renderKnowledge() {
       '<div class="fwrap" style="padding:8px 4px">' +
       '<ul class="small" style="margin:0 0 10px;padding-left:18px;line-height:1.75">' +
       DIET_DRUG_TABOOS.mediterraneanChecklist.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
-      '<table class="tb"><tr><th>适用情形</th><th>常见特医食品方向（遵医生/营养科）</th></tr>' +
+      '<div class="tb-wrap"><table class="tb"><tr><th>适用情形</th><th>常见特医食品方向（遵医生/营养科）</th></tr>' +
       DIET_DRUG_TABOOS.medicalFoods.map(f => '<tr><td class="wrap">' + esc(f.cond) + '</td><td class="wrap">' + esc(f.opt) + '</td></tr>').join('') +
-      '</table></div></details>');
+      '</table></div></div></details>');
 
     /* 2) 6 大可打卡康复护理包 */
-    html += '<div id="sec-carepacks"></div><div class="sec-title">🌿 6大场景康复与居家护理包（可打勾 · 一键进日程）</div>';
+    html += '<div id="sec-carepacks" class="sec-anchor"></div><div class="sec-title">🌿 6大场景康复与居家护理包（可打勾 · 一键进日程）</div>';
     html += renderCarePacksHtml();
 
     /* 3) 假性进展 / 坏死交互鉴别卡 & 6 类 MRI 对比表 */
-    html += '<div id="sec-mridiff"></div>';
+    html += '<div id="sec-mridiff" class="sec-anchor"></div>';
     html += renderMriDiffSection(true);
   } else {
     html += card('📚 专病科普与自定义知识库',
@@ -224,6 +224,8 @@ function afterKnowledge() {
 Actions.kbTab = el => { KBQ.tab = el.dataset.tab || 'pathway'; render({ keepScroll: false }); };
 Actions.kbSymCat = el => { KBQ.symCat = el.dataset.cat || ''; render({ keepScroll: true }); };
 Actions.kbJumpSec = el => {
+  const bar = el.closest('.anchor-bar');
+  if (bar) $$('.chip', bar).forEach(c => c.classList.toggle('on', c === el));
   const t = $(el.dataset.target);
   if (t && t.scrollIntoView) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
 };

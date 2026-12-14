@@ -179,7 +179,8 @@ function pcRender() {
       : '<div class="pc-date" style="font-size:.86rem">可在「患者端 → 记忆守护」填写家人电话</div>') +
     (id.address ? '<div class="pc-date" style="margin-top:8px;font-size:.84rem">🏠 ' + esc(id.address) + '</div>' : '') +
     (id.allergy ? '<div class="pc-date" style="margin-top:4px;font-size:.84rem">⚠️ 过敏：' + esc(id.allergy) + '</div>' : '') + '</div>';
-  html += '<div class="pc-sooth" id="pcSooth"></div>';
+  html += '<div class="pc-sooth" id="pcSooth"></div>' +
+    '<div class="pc-brand">✦ 胶友互助 · 微光同行 · 陪你稳稳走过每一天</div>';
   el.innerHTML = html;
 }
 Actions.pcCk = el => {
@@ -201,13 +202,14 @@ Actions.pcPrint = () => {
   const id = effectiveIdentity();
   const sched = (S.schedule || []).filter(x => x.on !== false).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
   const plan = todayMedPlan();
-  doPrint('<div class="prt-title">我的今日提示卡</div>' +
+  const hdr = typeof brandPrintHeader === 'function' ? brandPrintHeader('我的今日提示卡') : '<div class="prt-title">我的今日提示卡</div>';
+  doPrint(hdr +
     '<div class="prt-row"><span>日期</span><b>' + esc(t) + ' ' + weekday(t) + '</b></div>' +
     sched.map(x => '<div class="prt-row"><span>' + esc(x.time) + '</span><b>' + esc(x.title) + '</b></div>').join('') +
     (plan.length ? '<div class="prt-title" style="font-size:17px;margin-top:16px">今天要吃的药</div>' + plan.map(x => '<div class="prt-row"><span>' + esc(x.time) + '</span><b>' + esc(x.m.name) + ' ' + esc(x.m.dose || '') + '</b></div>').join('') : '') +
     ((id.contactName || id.contactPhone) ? '<div class="prt-title" style="font-size:17px;margin-top:16px">家人电话</div><div class="prt-row"><span>' + esc(id.contactName || '家人') + '</span><b>' + esc(id.contactPhone || '') + '</b></div>' +
     (id.contactName2 || id.contactPhone2 ? '<div class="prt-row"><span>' + esc(id.contactName2 || '备用联系人') + '</span><b>' + esc(id.contactPhone2 || '') + '</b></div>' : '') : '') +
-    '<p class="prt-tip">胶友互助 · 微光同行病友群工具 · 提示卡仅供参考，用药请遵医嘱</p>', '微光同行-每日提示卡');
+    '<p class="prt-tip">✦ 胶友互助 · 微光同行（病友群公益工具）· 提示卡仅供参考，用药请遵医嘱</p>', '微光同行-每日提示卡');
 };
 
 /* ---------- 安抚模式（单状态机递归 setTimeout：吸气4秒 / 呼气6秒） ---------- */
@@ -221,7 +223,8 @@ Actions.soothOpen = () => {
     '<div class="ck2" id="soothClock">' + nowTime() + '</div>' +
     '<div class="br" id="soothBr">吸…气</div>' +
     '<div class="ph" id="soothPh"></div>' +
-    '<div class="tiny" style="color:#7fa8a2;margin-top:20px">跟着光圈呼吸 · 吸气4秒 · 呼气6秒</div></div>';
+    '<div class="tiny" style="color:#7fa8a2;margin-top:20px">跟着光圈呼吸 · 吸气4秒 · 呼气6秒</div>' +
+    '<div class="pc-brand" style="margin-top:28px">✦ 胶友互助 · 微光同行（病友群公益陪伴）</div></div>';
 
   const br = $('#soothe #soothBr'), ph = $('#soothe #soothPh');
   const msgs = S.soothing && S.soothing.length ? S.soothing : DEFAULT_SOOTHING;
@@ -336,13 +339,14 @@ Actions.memEdit = () => {
 /* 仅打印随身应急卡：严格剥离家庭贵重物品与存放位置 */
 Actions.pcPrintMem = () => {
   const id = effectiveIdentity();
-  doPrint('<div class="prt-title">应急随身防走失卡</div>' +
+  const hdr = typeof brandPrintHeader === 'function' ? brandPrintHeader('应急随身防走失卡') : '<div class="prt-title">应急随身防走失卡</div>';
+  doPrint(hdr +
     [['姓名', id.name], ['出生', id.birth], ['血型', id.blood], ['区域/住址', id.address], ['病情', id.diagnosis], ['过敏', id.allergy],
     ['紧急联系人', [id.contactName, id.contactPhone].filter(Boolean).join(' ')],
     ['备用联系人', [id.contactName2, id.contactPhone2].filter(Boolean).join(' ')]]
       .filter(x => x[1] && String(x[1]).trim()).map(x => '<div class="prt-row"><span>' + esc(x[0]) + '</span><b>' + esc(x[1]) + '</b></div>').join('') +
     (id.note ? '<p class="prt-tip">' + esc(id.note) + '</p>' : '') +
-    '<p class="prt-tip">如果您遇到我迷路或不适，请帮助联系上方家人，万分感谢！ · 胶友互助 微光同行病友群工具</p>', '微光同行-随身防走失卡');
+    '<p class="prt-tip">如果您遇到我迷路或不适，请帮助联系上方家人，万分感谢！ · ✦ 胶友互助 · 微光同行（病友群公益工具）</p>', '微光同行-随身防走失卡');
 };
 
 /* 单独打印重要物品位置清单：仅供家属在家归档保管 */
@@ -350,12 +354,13 @@ Actions.pcPrintItems = () => {
   const id = effectiveIdentity();
   const items = (S.memory && S.memory.items) || [];
   if (!items.length) { toast('暂无可打印的重要物品记录', 'warn'); return; }
-  doPrint('<div class="prt-title">家庭重要物品位置清单（家属留存版）</div>' +
+  const hdr = typeof brandPrintHeader === 'function' ? brandPrintHeader('家庭重要物品位置清单（家属留存版）') : '<div class="prt-title">家庭重要物品位置清单（家属留存版）</div>';
+  doPrint(hdr +
     '<p class="prt-tip" style="color:#b91c1c;font-weight:700">⚠️ 本清单包含家庭证件与财物存放位置，仅供家属在家妥善保管，切勿放入患者随身口袋！</p>' +
     (id.name ? '<div class="prt-row"><span>患者/户主</span><b>' + esc(id.name) + '</b></div>' : '') +
     '<div class="prt-row"><span>整理日期</span><b>' + esc(todayStr()) + '</b></div>' +
     items.map(x => '<div class="prt-row"><span>' + esc(x.title) + '</span><b>' + esc(x.place || '未填位置') + (x.note ? '（' + esc(x.note) + '）' : '') + '</b></div>').join('') +
-    '<p class="prt-tip">胶友互助 · 微光同行病友群工具</p>', '微光同行-家庭重要物品清单');
+    '<p class="prt-tip">✦ 胶友互助 · 微光同行（病友群公益工具）</p>', '微光同行-家庭重要物品清单');
 };
 
 Actions.memItemNew = () => openMemItemForm(null);

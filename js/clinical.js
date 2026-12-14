@@ -643,8 +643,8 @@ function computeClinicalWindows(st, today) {
     out.push({
       id: 'golden_rehab', level: 'info', badge: '黄金康复剩' + (180 - sxDays) + '天',
       title: '术后 6 个月神经功能与隐性损伤黄金康复期',
-      detail: '术后半年内大脑神经代偿能力最强，在无颅高压前提下建议点击进入「指南」每日打卡康复练习。',
-      stageId: 'palliative', view: 'knowledge'
+      detail: '术后半年内大脑神经代偿能力最强，在无颅高压前提下建议点击进入「指南 → 护理与康复」每日打卡康复练习。',
+      stageId: 'palliative', view: 'knowledge', kbTab: 'care'
     });
   }
 

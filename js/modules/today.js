@@ -2,6 +2,7 @@
 /* ============ 今日（家属驾驶舱 V2.0） ============ */
 Routes.today = { title: '微光同行护理台', tab: 'today', render: renderToday };
 let _tipOffset = 0;
+let _todaySchedOpen = false;
 
 function renderToday() {
   const t = todayStr();
@@ -19,10 +20,15 @@ function renderToday() {
     '<span>🔒 数据仅存本机 · ' + (lastBk ? ('上次备份 ' + (bkDays === 0 ? '今天' : bkDays + '天前')) : '尚未导出备份') + '</span>' +
     '<b>' + (bkWarn ? '建议去备份 ›' : '数据管理 ›') + '</b></div>';
 
+  if (S.settings && S.settings.isSample) {
+    html += '<div class="sample-bar" data-act="clearSample"><span>🧪 当前含演示体验数据 · 可看顺手后随时重置</span><b>一键清空 ›</b></div>';
+  }
+
   /* 2) 使用指南 & 问候 */
   html += '<div class="rowgap" style="margin:-2px 0 10px">' +
     '<span class="chip amber" data-act="showHelp" style="cursor:pointer">📖 3分钟上手</span>' +
     '<span class="chip blue" data-act="goto" data-view="briefing" style="cursor:pointer">📄 生成复诊小抄</span>' +
+    '<span class="chip" data-act="pcOpen" style="cursor:pointer;background:#fef3c7;color:#92400e">💛 患者提示卡</span>' +
     '</div>';
 
   html += '<div class="hello"><div class="av">' + (name ? '🌟' : '👋') + '</div><div class="who">' +
@@ -68,7 +74,7 @@ function renderToday() {
     : [];
   if (winAlerts.length) {
     html += card('🧭 关键时间窗自动提醒',
-      winAlerts.map(w => '<div class="radar-card ' + w.level + '" data-act="pwRadarGo" data-view="' + esc(w.view || 'pathway') + '" data-stage="' + esc(w.stageId || '') + '">' +
+      winAlerts.map(w => '<div class="radar-card ' + w.level + '" data-act="pwRadarGo" data-view="' + esc(w.view || 'pathway') + '" data-stage="' + esc(w.stageId || '') + '" data-kbtab="' + esc(w.kbTab || '') + '">' +
         '<div class="spread"><b>' + esc(w.title) + '</b><span class="chip ' + (w.level === 'danger' ? 'red' : 'amber') + '">' + esc(w.badge) + '</span></div>' +
         '<div class="tiny muted" style="margin-top:3px">' + esc(w.detail) + '</div></div>').join(''),
       '<span class="card-a link" data-act="pwGenTimers">⚡ 同步日期</span>');
@@ -134,38 +140,67 @@ function renderToday() {
   /* 9) 今日场景护理贴士 */
   html += todayTipCard();
 
-  /* 10) 今日日程 */
+  /* 10) 今日日程（默认紧凑折叠：仅展示未完成前2项 + 进度，展开可看全部） */
   const ck = S.checkins[t] || {};
   const sched = (S.schedule || []).filter(x => x.on !== false).sort((a, b) => a.time.localeCompare(b.time));
-  html += card('🗓 今日日程 <span class="tiny muted">' + Object.keys(ck).length + '/' + sched.length + ' 完成</span>',
-    sched.length ? sched.map(x => {
-      const done = !!ck[x.id];
-      return '<div class="item" data-act="ckSched" data-id="' + x.id + '" style="padding:8px 0">' +
-        '<span class="ic">' + (x.icon || '📌') + '</span><div class="bd"><div class="tt" style="' + (done ? 'text-decoration:line-through;opacity:.55' : '') + '">' + esc(x.title) + '</div></div>' +
-        '<span class="rt">' + x.time + (done ? ' · ✓' : '') + '</span></div>';
-    }).join('') : emptyBox('🗓', '在"患者端→今日日程"里添加吃饭吃药睡觉提醒'),
-    '<span class="card-a link" data-act="goto" data-view="patient">编辑 ›</span>');
+  const doneSchedCnt = sched.filter(x => !!ck[x.id]).length;
+  const pctSched = sched.length ? Math.round(doneSchedCnt / sched.length * 100) : 0;
+  let schedBody = '';
+  if (!sched.length) {
+    schedBody = emptyBox('🗓', '在"患者端→今日日程"里添加吃饭吃药睡觉提醒');
+  } else {
+    const canCollapse = sched.length > 3;
+    const shownSched = (canCollapse && !_todaySchedOpen)
+      ? sched.filter(x => !ck[x.id]).slice(0, 2)
+      : sched;
+    schedBody = '<div class="prog-bar" style="margin:2px 0 8px"><div class="prog-fill" style="width:' + pctSched + '%"></div></div>' +
+      (shownSched.length ? shownSched.map(x => {
+        const done = !!ck[x.id];
+        return '<div class="item" data-act="ckSched" data-id="' + x.id + '" style="padding:8px 0">' +
+          '<span class="ic">' + (x.icon || '📌') + '</span><div class="bd"><div class="tt" style="' + (done ? 'text-decoration:line-through;opacity:.55' : '') + '">' + esc(x.title) + '</div></div>' +
+          '<span class="rt">' + x.time + (done ? ' · ✓' : '') + '</span></div>';
+      }).join('') : '<div class="small" style="color:var(--ok);padding:4px 0">🎉 今日 ' + sched.length + ' 项日程已全部完成</div>') +
+      (canCollapse ? '<div style="text-align:center;margin-top:6px"><button type="button" class="chip chip-toggle" data-act="todaySchedToggle">' +
+        (_todaySchedOpen ? '收起日程 ▴' : '展开全部 ' + sched.length + ' 项 ▾') + '</button></div>' : '');
+  }
+  html += card('🗓 今日日程 <span class="tiny muted">' + doneSchedCnt + '/' + sched.length + ' 完成</span>',
+    schedBody, '<span class="card-a link" data-act="goto" data-view="patient">编辑 ›</span>');
 
   /* 11) 快速记录 */
   html += '<div class="sec-title">快速记录</div><div class="qgrid">' +
-    [['🩸', '化验血象', 'qaLab'], ['🌡️', '体温血压', 'qaVitals'], ['⚡', '记症状', 'qaSymptom'], ['💊', '药品管理', 'gotoMeds'],
-    ['🏥', '门诊/住院', 'qaVisit'], ['📄', '问诊小抄', 'qaBrief'], ['🗺️', '治疗路线', 'qaPathway'], ['💰', '记花费', 'qaCost']]
-      .map(q => '<div class="q" data-act="' + q[2] + '"><i>' + q[0] + '</i>' + q[1] + '</div>').join('') + '</div>';
+    [['🩸', '化验血象', 'qaLab', 1], ['🌡️', '体温血压', 'qaVitals', 1], ['⚡', '记症状', 'qaSymptom', 1], ['💊', '药品管理', 'gotoMeds', 1],
+    ['🏥', '门诊/住院', 'qaVisit', 0], ['📄', '问诊小抄', 'qaBrief', 0], ['🗺️', '治疗路线', 'qaPathway', 0], ['💰', '记花费', 'qaCost', 0]]
+      .map(q => '<div class="q' + (q[3] ? ' hi' : '') + '" data-act="' + q[2] + '"><i>' + q[0] + '</i>' + q[1] + '</div>').join('') + '</div>';
 
   /* 12) 最新动态 */
   const labsDesc = [...S.labs].sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
   const feed = [];
   S.timeline.forEach(x => feed.push({ d: x.date + (x.time || ''), ic: '🏥', txt: x.title, sub: (x.type || '') + (x.hospital ? ' · ' + x.hospital : ''), act: 'goto', view: 'timeline' }));
   S.symptoms.forEach(x => { const pr = SYMPTOM_PRESETS.find(y => y.id === x.type) || { icon: '✍️', name: x.type }; feed.push({ d: x.date + (x.time || ''), ic: pr.icon, txt: pr.name + (x.sev ? '（' + '●'.repeat(x.sev) + '）' : ''), sub: x.desc || '', act: 'goto', view: 'symptoms' }); });
-  labsDesc.forEach(x => feed.push({ d: x.date + (x.time || ''), ic: '🩸', txt: x.type + '：' + labSummaryText(x), raw: true, sub: '', act: 'goto', view: 'labs' }));
+  labsDesc.forEach(x => feed.push({ d: x.date + (x.time || ''), ic: '🩸', htmlTxt: esc(x.type || '检查') + '：' + labSummaryText(x), sub: '', act: 'goto', view: 'labs' }));
   S.costs.forEach(x => feed.push({ d: x.date, ic: '💰', txt: x.cat + ' ¥' + (+x.amount).toLocaleString(), sub: x.note || '', act: 'goto', view: 'costs' }));
   feed.sort((a, b) => b.d.localeCompare(a.d));
   if (feed.length) {
     html += '<div class="sec-title">最新动态</div>' + card('', '<div class="tline">' + feed.slice(0, 6).map(f =>
-      '<li data-act="' + f.act + '" data-view="' + f.view + '" style="cursor:pointer"><span class="dt">' + fmtDay(f.d.slice(0, 10)) + '</span><div class="bd">' + (f.raw ? '<b style="font-size:.86rem">' + f.ic + ' ' + f.txt + '</b>' : '<b style="font-size:.86rem">' + f.ic + ' ' + esc(f.txt) + '</b>') + (f.sub ? '<div class="muted tiny">' + esc(f.sub) + '</div>' : '') + '</div></li>').join('') + '</div>');
+      '<li data-act="' + f.act + '" data-view="' + f.view + '" style="cursor:pointer"><span class="dt">' + fmtDay(f.d.slice(0, 10)) + '</span><div class="bd"><b style="font-size:.86rem">' + f.ic + ' ' + (f.htmlTxt ? f.htmlTxt : esc(f.txt)) + '</b>' + (f.sub ? '<div class="muted tiny">' + esc(f.sub) + '</div>' : '') + '</div></li>').join('') + '</div>');
   }
   return html;
 }
+
+Actions.todaySchedToggle = () => { _todaySchedOpen = !_todaySchedOpen; render({ keepScroll: true }); };
+Actions.clearSample = () => {
+  confirmSheet('一键清空演示体验数据，开始您自己的正式记录？（不可恢复）', () => {
+    const keepNotify = !!(S && S.settings && S.settings.medNotify);
+    const keepFont = !!(S && S.settings && S.settings.bigFont);
+    S = defaultState();
+    S.initialized = true;
+    S.settings.bigFont = keepFont;
+    S.settings.medNotify = keepNotify;
+    S.settings.isSample = false;
+    ensureDefaults(); saveNow(); render();
+    toast('演示数据已清空，欢迎开始正式记录 ✓');
+  }, '清空并开始');
+};
 
 Actions.goto = el => go(el.dataset.view);
 Actions.gotoMeds = () => go('meds');

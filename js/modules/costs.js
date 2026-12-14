@@ -91,19 +91,19 @@ function costDetailSheet(id) {
   const tl = x.tlId ? byId(S.timeline, x.tlId) : null;
   const subs = x.sub || [];
   const subSum = subs.reduce((s, s2) => s + (+s2.amount || 0), 0);
-  let body = '<table class="tb"><tr><th style="width:30%">日期</th><td>' + esc(x.date) + '</td></tr>' +
+  let body = '<div class="tb-wrap"><table class="tb"><tr><th style="width:30%">日期</th><td>' + esc(x.date) + '</td></tr>' +
     '<tr><th>分类</th><td>' + esc(x.cat) + '</td></tr><tr><th>金额</th><td><b style="color:var(--primary);font-size:1.1rem">¥' + (+x.amount).toLocaleString() + '</b></td></tr>' +
     (getPhase(x.phaseId) ? '<tr><th>阶段</th><td>' + phaseTag(x.phaseId) + '</td></tr>' : '') +
     (tl ? '<tr><th>关联记录</th><td><span class="card-a link" data-act="costJumpTl" data-id="' + tl.id + '">🏥 ' + esc(tl.title) + '（' + fmtDay(tl.date) + '）›</span></td></tr>' : '') +
-    (x.note ? '<tr><th>备注</th><td>' + esc(x.note) + '</td></tr>' : '') + '</table>';
+    (x.note ? '<tr><th>备注</th><td>' + esc(x.note) + '</td></tr>' : '') + '</table></div>';
   body += '<div class="fhead" style="margin-left:0">🧮 子费用明细（多次记录 · 自动汇总）</div>';
   if (!subs.length) body += '<p class="small muted">暂无子费用。一笔大花费可拆成护工费、餐食费、耗材费等多笔，随记随加，总金额自动更新。</p>';
   else {
-    body += '<table class="tb"><tr><th>日期</th><th>类型</th><th>说明</th><th>金额</th><th></th></tr>' + subs.map(sb =>
+    body += '<div class="tb-wrap"><table class="tb"><tr><th>日期</th><th>类型</th><th>说明</th><th>金额</th><th></th></tr>' + subs.map(sb =>
       '<tr><td>' + esc(sb.date || '') + '</td><td><span class="chip blue">' + esc(sb.cat || '其他') + '</span></td><td>' + esc(sb.label || '') + (sb.note ? '<div class="tiny muted">' + esc(sb.note) + '</div>' : '') + '</td>' +
       '<td class="num">¥' + (+sb.amount || 0).toLocaleString() + '</td>' +
       '<td><span class="rowgap"><button class="chip" data-act="costSubEdit" data-id="' + x.id + '" data-sid="' + sb.id + '">改</button><button class="chip" data-act="costSubDel" data-id="' + x.id + '" data-sid="' + sb.id + '">删</button></span></td></tr>').join('') +
-      '<tr><th colspan="3">合计（自动计入总花费）</th><th class="num">¥' + subSum.toLocaleString() + '</th><th></th></tr></table>';
+      '<tr><th colspan="3">合计（自动计入总花费）</th><th class="num">¥' + subSum.toLocaleString() + '</th><th></th></tr></table></div>';
     if (Math.abs(subSum - (+x.amount)) > 0.01) body += '<p class="tiny muted">⚠️ 子费用合计 ¥' + subSum.toLocaleString() + ' 与当前金额 ¥' + (+x.amount).toLocaleString() + ' 不一致；添加/修改子费用时会自动按合计更新。</p>';
   }
   body += '<div class="rowgap" style="margin:8px 0 0"><button class="btn ghost mini" data-act="costSubNew" data-id="' + x.id + '">＋ 添加子费用</button></div>';

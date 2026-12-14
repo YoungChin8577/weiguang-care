@@ -2,6 +2,8 @@
 /* ============ 原生 App 桥接（Capacitor 7 · 浏览器环境下安全静默降级） ============ */
 const MED_NOTIFY_CHANNEL = 'med-reminder';
 const MED_NOTIFY_BASE = 100000;
+const DATE_NOTIFY_BASE = 1000000000;
+const NOTIFY_HORIZON_DAYS = 35;
 let _nativeInited = false;
 let _lastBackAt = 0;
 let _lastMedSyncFp = '';
@@ -91,6 +93,8 @@ function _wrapPrintableHtml(html, title) {
     '<title>' + esc(title || '微光同行护理台') + '</title>' +
     '<style>@page{size:auto;margin:12mm}' +
     'body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#111827;font-size:14px;line-height:1.65;margin:0;padding:12px}' +
+    '.prt-brand{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:8px;background:#e2f2ef;color:#0a5f52;font-size:12px;margin-bottom:10px}' +
+    '.prt-brand-l{display:inline-flex;align-items:center;gap:6px}' +
     '.prt-title{text-align:center;font-size:20px;font-weight:800;margin-bottom:12px;color:#0e7c6b}' +
     '.prt-sec{font-size:14px;font-weight:700;margin:14px 0 4px;border-bottom:1px solid #6b7280;padding-bottom:2px;color:#115e59}' +
     '.prt-row{border-bottom:1px solid #d1d5db;padding:7px 2px;display:flex;justify-content:space-between;gap:12px;font-size:14px}' +
@@ -114,13 +118,13 @@ async function nativePrintHtml(html, title) {
 }
 
 /* ---------- 3) 本地定时吃药提醒引擎（可独立单测） ---------- */
-function _hashNotifId(str, used) {
+function _hashNotifId(str, used, base) {
   let h = 2166136261;
   for (let i = 0; i < str.length; i++) {
     h ^= str.charCodeAt(i);
     h = Math.imul(h, 16777619);
   }
-  let id = MED_NOTIFY_BASE + (Math.abs(h >>> 0) % 1800000000);
+  let id = (base || MED_NOTIFY_BASE) + (Math.abs(h >>> 0) % 800000000);
   while (used.has(id)) id++;
   used.add(id);
   return id;
@@ -128,7 +132,7 @@ function _hashNotifId(str, used) {
 
 function buildMedNotificationPlan(meds, today, horizonDays, nowHm) {
   const t = today || (typeof todayStr === 'function' ? todayStr() : new Date().toISOString().slice(0, 10));
-  const days = Math.max(1, +horizonDays || 14);
+  const days = Math.max(1, +horizonDays || NOTIFY_HORIZON_DAYS);
   const nowStr = nowHm || (typeof nowTime === 'function' ? nowTime() : '00:00');
   const used = new Set();
   const plan = [];
@@ -198,16 +202,86 @@ function buildMedNotificationPlan(meds, today, horizonDays, nowHm) {
   return plan;
 }
 
+function _nextOccurForDate(d, t) {
+  if (!d || !d.date || !/^\d{4}-\d{2}-\d{2}$/.test(d.date)) return null;
+  const rp = d.repeat || 'none';
+  if (rp === 'none') return d.date;
+  if (rp === 'yearly' && typeof addMonthsClamped === 'function') {
+    const ty = +t.slice(0, 4), sy = +d.date.slice(0, 4);
+    let cand = addMonthsClamped(d.date, (ty - sy) * 12);
+    if (cand < t) cand = addMonthsClamped(d.date, (ty - sy + 1) * 12);
+    return cand;
+  }
+  if (rp === 'monthly' && typeof addMonthsClamped === 'function') {
+    const ty = +t.slice(0, 4), tm = +t.slice(5, 7), sy = +d.date.slice(0, 4), sm = +d.date.slice(5, 7);
+    const diffM = Math.max(0, (ty - sy) * 12 + (tm - sm));
+    let cand = addMonthsClamped(d.date, diffM);
+    if (cand < t) cand = addMonthsClamped(d.date, diffM + 1);
+    return cand;
+  }
+  if (rp === 'cycle') {
+    const cd = Math.max(1, +d.cycleDays || 28);
+    const el = daysBetween(d.date, t);
+    const k = Math.max(0, Math.ceil(el / cd));
+    return addDays(d.date, k * cd);
+  }
+  return d.date;
+}
+
+function buildDateNotificationPlan(dates, today, horizonDays, nowHm) {
+  const t = today || (typeof todayStr === 'function' ? todayStr() : new Date().toISOString().slice(0, 10));
+  const days = Math.max(1, +horizonDays || NOTIFY_HORIZON_DAYS);
+  const nowStr = nowHm || (typeof nowTime === 'function' ? nowTime() : '00:00');
+  const pName = (typeof S !== 'undefined' && S && S.patient && S.patient.name) ? String(S.patient.name).trim() : '';
+  const scrub = s => {
+    const raw = String(s || '');
+    return pName ? raw.split(pName).join('患者') : raw;
+  };
+  const used = new Set();
+  const plan = [];
+  for (const d of (dates || [])) {
+    if (!d || !d.title) continue;
+    const occ = _nextOccurForDate(d, t);
+    if (!occ) continue;
+    const gap = daysBetween(t, occ);
+    if (gap < 0 || gap >= days) continue;
+    const safeTitle = scrub(d.title);
+    const safeNote = scrub(d.note || '').slice(0, 56);
+    if (gap > 0 || '09:00' > nowStr) {
+      plan.push({
+        id: _hashNotifId('date0|' + (d.id || safeTitle) + '|' + occ, used, DATE_NOTIFY_BASE),
+        kind: 'date', date: occ, time: '09:00', hour: 9, minute: 0,
+        title: '📅 护理节点提醒：' + safeTitle,
+        body: safeNote || '今日重要复查或治疗节点，请核对「今日/重要日期」安排'
+      });
+    }
+    if (gap >= 1) {
+      const pre = addDays(occ, -1);
+      if (pre > t || '09:00' > nowStr) {
+        plan.push({
+          id: _hashNotifId('date1|' + (d.id || safeTitle) + '|' + occ, used, DATE_NOTIFY_BASE),
+          kind: 'date', date: pre, time: '09:00', hour: 9, minute: 0,
+          title: '📅 明日节点预告：' + safeTitle,
+          body: '明天（' + occ + '）有重要安排，请提前核对病历资料或检查注意'
+        });
+      }
+    }
+  }
+  return plan;
+}
+
 function _medsFingerprint() {
   if (typeof S === 'undefined' || !S) return '';
   return JSON.stringify({
+    d: typeof todayStr === 'function' ? todayStr() : '',
     on: !!(S.settings && S.settings.medNotify),
-    meds: (S.meds || []).map(m => [m.id, m.name, m.dose, m.purpose, m.active, m.times, m.cycle])
+    meds: (S.meds || []).map(m => [m.id, m.name, m.dose, m.purpose, m.active, m.times, m.cycle]),
+    dates: (S.dates || []).map(x => [x.id, x.title, x.date, x.repeat, x.cycleDays])
   });
 }
 
 function scheduleNativeMedSync() {
-  if (!isNativeApp() || typeof S === 'undefined' || !S || !S.settings || !S.settings.medNotify) return;
+  if (!isNativeApp() || typeof S === 'undefined' || !S) return;
   const fp = _medsFingerprint();
   if (fp === _lastMedSyncFp) return;
   clearTimeout(_medSyncTimer);
@@ -226,6 +300,14 @@ async function syncMedNotifications(silent) {
   const ln = capPlugin('LocalNotifications');
   if (!ln) { if (!silent) toast('仅安卓 App 内支持原生闹钟提醒', 'warn'); return 0; }
   try {
+    const enabled = !!(typeof S !== 'undefined' && S && S.settings && S.settings.medNotify);
+    if (!enabled) {
+      await _clearScheduledMedNotifs(ln);
+      _lastMedSyncFp = _medsFingerprint();
+      if (!silent) toast('已关闭定时吃药与复查提醒');
+      return 0;
+    }
+
     let perm = await ln.checkPermissions();
     if (perm.display !== 'granted') perm = await ln.requestPermissions();
     if (perm.display !== 'granted') {
@@ -236,7 +318,7 @@ async function syncMedNotifications(silent) {
       await ln.createChannel({
         id: MED_NOTIFY_CHANNEL,
         name: '按时吃药提醒',
-        description: '微光同行护理台每日及周期服药提醒',
+        description: '微光同行护理台每日及周期服药与重要复查提醒',
         importance: 4,
         visibility: 1,
         vibration: true
@@ -244,16 +326,14 @@ async function syncMedNotifications(silent) {
     } catch (_) { }
 
     await _clearScheduledMedNotifs(ln);
-    const enabled = !!(typeof S !== 'undefined' && S && S.settings && S.settings.medNotify);
     _lastMedSyncFp = _medsFingerprint();
-    if (!enabled) {
-      if (!silent) toast('已关闭定时吃药提醒');
-      return 0;
-    }
 
-    const plan = buildMedNotificationPlan(S.meds || [], todayStr(), 14, nowTime());
+    const t = todayStr(), hm = nowTime();
+    const medPlan = buildMedNotificationPlan(S.meds || [], t, NOTIFY_HORIZON_DAYS, hm);
+    const datePlan = buildDateNotificationPlan(S.dates || [], t, NOTIFY_HORIZON_DAYS, hm);
+    const plan = medPlan.concat(datePlan);
     if (!plan.length) {
-      if (!silent) toast('当前没有开启中的在用药品时刻', 'warn');
+      if (!silent) toast('当前没有开启中的在用药品时刻或近期复查节点', 'warn');
       return 0;
     }
 
@@ -273,12 +353,34 @@ async function syncMedNotifications(silent) {
       };
     });
     await ln.schedule({ notifications });
-    if (!silent) toast('已排程 ' + notifications.length + ' 条吃药提醒 ✓');
+    if (!silent) toast('已排程 ' + medPlan.length + ' 条吃药 + ' + datePlan.length + ' 条节点提醒（35天）✓');
     return notifications.length;
   } catch (err) {
     if (!silent) toast('设置吃药提醒失败：请核对系统通知权限', 'warn');
     return 0;
   }
+}
+
+async function checkExactAlarmSetting() {
+  const ln = capPlugin('LocalNotifications');
+  if (!ln || typeof ln.checkExactNotificationSetting !== 'function') return 'unknown';
+  try {
+    const res = await ln.checkExactNotificationSetting();
+    return (res && res.exact_alarm) || 'unknown';
+  } catch (_) { return 'unknown'; }
+}
+
+async function requestExactAlarmSetting() {
+  const ln = capPlugin('LocalNotifications');
+  if (!ln) { toast('仅安卓 App 内支持精确闹钟设置', 'warn'); return; }
+  try {
+    const st = await checkExactAlarmSetting();
+    if (st === 'granted') { toast('系统「闹钟和提醒」精确权限已开启 ✓'); return; }
+    if (typeof ln.changeExactNotificationSetting === 'function') {
+      const after = await ln.changeExactNotificationSetting();
+      toast(after && after.exact_alarm === 'granted' ? '精确闹钟权限已授权 ✓' : '建议开启精确闹钟，避免抗癫痫药延迟提醒', after && after.exact_alarm === 'granted' ? '' : 'warn');
+    }
+  } catch (_) { toast('请在系统应用权限中开启「闹钟和提醒」', 'warn'); }
 }
 
 async function testMedNotification() {
@@ -335,6 +437,16 @@ async function initNativeApp() {
       if (now - _lastBackAt < 2000) { appPlg.exitApp(); }
       else { _lastBackAt = now; toast('再按一次返回键退出应用'); }
     });
+    appPlg.addListener('appStateChange', st => {
+      if (st && st.isActive) scheduleNativeMedSync();
+    });
+  }
+
+  const lnPlg = capPlugin('LocalNotifications');
+  if (lnPlg && typeof lnPlg.addListener === 'function') {
+    try {
+      lnPlg.addListener('localNotificationActionPerformed', () => { go('today'); });
+    } catch (_) { }
   }
 
   if (typeof S !== 'undefined' && S && S.settings && S.settings.medNotify) {

@@ -58,7 +58,7 @@ function renderPathwaySection(embedded) {
   /* 1) 关键时间窗自动雷达 */
   html += card('⏱ 关键时间窗自动雷达',
     (wins.length
-      ? wins.map(w => '<div class="radar-card ' + w.level + '" data-act="pwRadarGo" data-view="' + esc(w.view || 'pathway') + '" data-stage="' + esc(w.stageId || '') + '">' +
+      ? wins.map(w => '<div class="radar-card ' + w.level + '" data-act="pwRadarGo" data-view="' + esc(w.view || 'pathway') + '" data-stage="' + esc(w.stageId || '') + '" data-kbtab="' + esc(w.kbTab || '') + '">' +
         '<div class="spread"><b>' + esc(w.title) + '</b><span class="chip ' + (w.level === 'danger' ? 'red' : w.level === 'warn' ? 'amber' : 'blue') + '">' + esc(w.badge) + '</span></div>' +
         '<div class="tiny muted" style="margin-top:3px;line-height:1.55">' + esc(w.detail) + '</div></div>').join('')
       : '<p class="small muted" style="margin:0 0 8px">在「我的 → 患者专病档案」填好手术日期或放疗结束日后，系统会自动计算术后 72h 基线片、放疗窗口、6~12 周假性进展高发期与化疗血象谷底窗。</p>') +
@@ -135,7 +135,16 @@ Actions.pwToggleDoc = (el, e) => {
 };
 Actions.pwRadarGo = el => {
   const v = el.dataset.view || 'pathway';
-  if (v === 'pathway' && el.dataset.stage) { PW.openStage = el.dataset.stage; render({ keepScroll: true }); return; }
+  if (el.dataset.stage) PW.openStage = el.dataset.stage;
+  if (el.dataset.kbtab && typeof KBQ !== 'undefined') KBQ.tab = el.dataset.kbtab;
+  if (v === 'pathway' && (current.view === 'pathway' || (current.view === 'knowledge' && typeof KBQ !== 'undefined' && KBQ.tab === 'pathway'))) {
+    render({ keepScroll: true });
+    return;
+  }
+  if (v === 'knowledge' && current.view === 'knowledge') {
+    render({ keepScroll: false });
+    return;
+  }
   go(v);
 };
 Actions.pwAddQ = (el, e) => {
