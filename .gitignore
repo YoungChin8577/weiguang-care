@@ -14,3 +14,15 @@ test-data/
 # 系统文件
 .DS_Store
 Thumbs.db
+
+# Android Capacitor 打包产物、依赖与签名私钥（绝不进版本库）
+android-app/node_modules/
+android-app/www/
+android-app/android/.gradle/
+android-app/android/build/
+android-app/android/app/build/
+android-app/android/local.properties
+*.jks
+*.p12
+*.keystore
+*.apk

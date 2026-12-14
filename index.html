@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0e7c6b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="微光同行护理台">
@@ -21,9 +21,9 @@
   <main id="main"></main>
   <nav id="tabbar">
     <button class="tab" data-act="tab" data-view="today" type="button"><i>🏠</i><span>今日</span></button>
-    <button class="tab" data-act="tab" data-view="records" type="button"><i>📋</i><span>记录</span></button>
+    <button class="tab" data-act="tab" data-view="records" type="button"><i>📋</i><span>病程</span></button>
+    <button class="tab" data-act="tab" data-view="knowledge" type="button"><i>🧭</i><span>指南</span></button>
     <button class="tab" data-act="tab" data-view="patient" type="button"><i>💛</i><span>患者端</span></button>
-    <button class="tab" data-act="tab" data-view="knowledge" type="button"><i>📚</i><span>知识</span></button>
     <button class="tab" data-act="tab" data-view="settings" type="button"><i>⚙️</i><span>我的</span></button>
   </nav>
 </div>
@@ -31,12 +31,20 @@
 <div id="toast-root"></div>
 <div id="overlay-root"></div>
 <div id="printArea"></div>
+<div id="file-picker-host" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;overflow:hidden"></div>
 <script src="js/core.js"></script>
-<script src="js/data.js"></script>
+<script src="js/native.js"></script>
+<script src="js/clinical.js"></script>
+<script src="js/lab-parser.js"></script>
+<script src="js/data-guides.js"></script>
+<script src="js/data-presets.js"></script>
 <script src="js/charts.js"></script>
 <script src="js/ocr.js"></script>
 <script src="js/modules/today.js"></script>
 <script src="js/modules/records.js"></script>
+<script src="js/modules/pathway.js"></script>
+<script src="js/modules/treatments.js"></script>
+<script src="js/modules/briefing.js"></script>
 <script src="js/modules/labs.js"></script>
 <script src="js/modules/meds.js"></script>
 <script src="js/modules/symptoms.js"></script>

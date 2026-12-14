@@ -1,8 +1,8 @@
 'use strict';
 /* ============ OCR 双引擎 ============
-   主引擎：PaddleOCR（PaddleJS 浏览器版，中文识别精度显著优于 Tesseract，模型在百度云、国内下载快）
+   主引擎：PaddleOCR（PaddleJS 浏览器版，中文识别精度显著优于 Tesseract）
    备用引擎：Tesseract.js + 4.0.0_best 高精度中文模型 + 图像预处理（放大/灰度/对比度拉伸）+ psm6
-   两引擎输出的文字都进入智能解析管线 parseLabText（模糊别名纠错 / 数值智能截取 / 小数丢失修复） */
+   国内网络若无法连接外部 CDN，支持零等待"直接粘贴微信/手机相册识别文字"进入同一 parseLabText 管线 */
 const OCRS = { paddle: null, tess: null, lastEngine: '' };
 
 function loadScript(src) {
@@ -23,10 +23,10 @@ function ocrStatusCN(st) {
   return st;
 }
 
-/* 图像预处理：放大到≥1600px + 灰度 + 对比度拉伸（min-max），提升拍照小字与低对比度化验单识别率 */
+/* 图像预处理：放大到≥1600px + 灰度 + 对比度拉伸 */
 function preprocessImage(dataUrl, targetW) {
   targetW = targetW || 1600;
-  return new Promise((res, rej) => {
+  return new Promise((res) => {
     const img = new Image();
     img.onload = () => {
       try {
@@ -58,7 +58,6 @@ function dataUrlToImage(url) {
   return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
 }
 
-/* 主引擎：PaddleOCR（emscripten 需要 Module 全局垫片，必须先于库加载设置） */
 function ensurePaddle() {
   if (OCRS.paddle) return OCRS.paddle;
   OCRS.paddle = (async () => {
@@ -74,7 +73,6 @@ function ensurePaddle() {
   OCRS.paddle.catch(() => { OCRS.paddle = null; });
   return OCRS.paddle;
 }
-/* PaddleOCR 返回结构在不同版本有差异，做兼容提取并按行拼装 */
 function paddleText(ret) {
   let arr = null;
   if (Array.isArray(ret)) arr = ret.map(r => (r && r.text) || r);
@@ -84,7 +82,6 @@ function paddleText(ret) {
   return arr.map(t => String(t || '').trim()).filter(Boolean).join('\n');
 }
 
-/* 备用引擎：Tesseract best 高精度模型 + psm6（worker 复用） */
 async function ensureTess() {
   if (OCRS.tess) return OCRS.tess;
   if (!window.Tesseract) await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
@@ -94,17 +91,15 @@ async function ensureTess() {
   return worker;
 }
 
-/* 统一入口：识别一张图，返回文本（自动选引擎，主引擎超时/失败自动降级） */
 async function ocrImage(dataUrl, onProgress) {
   const msg = (s, p) => { if (onProgress) { try { onProgress(s, p); } catch (_) { } } };
   let pre = dataUrl;
   try { msg('图像预处理（放大/增强对比）…', 0.04); pre = await preprocessImage(dataUrl, 1600); } catch (_) { }
-  /* ① PaddleOCR（总超时25秒） */
   try {
     msg('启动高精度中文引擎 PaddleOCR…', 0.1);
     const ocr = await Promise.race([
       ensurePaddle(),
-      new Promise((_, rej) => setTimeout(() => rej(new Error('PaddleOCR初始化超时')), 25000))
+      new Promise((_, rej) => setTimeout(() => rej(new Error('PaddleOCR初始化超时')), 18000))
     ]);
     msg('PaddleOCR 识别中…', 0.55);
     const img = await dataUrlToImage(pre);
@@ -117,11 +112,13 @@ async function ocrImage(dataUrl, onProgress) {
     }
     throw new Error('PaddleOCR结果为空');
   } catch (e) {
-    console.warn('[OCR] PaddleOCR不可用，自动切换备用引擎：', e && e.message);
+    console.warn('[OCR] PaddleOCR不可用，切换备用引擎：', e && e.message);
   }
-  /* ② Tesseract 高精度管线（已实测：仿真化验单16项全对） */
   msg('切换备用引擎，下载高精度模型（首次约20MB，之后离线可用）…', 0.25);
-  const worker = await ensureTess();
+  const worker = await Promise.race([
+    ensureTess(),
+    new Promise((_, rej) => setTimeout(() => rej(new Error('Tesseract初始化超时')), 30000))
+  ]);
   msg('识别中…', 0.6);
   const ret = await worker.recognize(pre);
   OCRS.lastEngine = 'Tesseract高精度模型';

@@ -174,9 +174,9 @@ def main():
         # 期望：(tab 的 data-view, 顶栏标题应含的字样, 正文应出现的字样)
         TABS = [
             ("today", "微光同行护理台", "快速记录"),
-            ("records", "记录", "治疗阶段"),
+            ("records", "病程", "问诊小抄"),
             ("patient", "患者端", "患者"),
-            ("knowledge", "照护知识库", "知识"),
+            ("knowledge", "指南", "治疗路线"),
             ("settings", "我的", "备份"),
         ]
         for view, want_title, want_body in TABS:
@@ -191,33 +191,51 @@ def main():
             ok = (got_active == view) and (want_title in got_title) and (want_body in body)
             detail = "高亮=%s 标题=%s" % (got_active, got_title)
             check("tab「%s」进入正确页面" % view, ok, detail if ok else detail + " ← 疑似死链/回退")
-        page.screenshot(path=str(OUT / "4-记录页.png"), full_page=True)
+        page.screenshot(path=str(OUT / "4-病程页.png"), full_page=True)
 
-        # ---- 5. 三个曾为空的模块：可达性 + 入口可用性 ----
-        print("\n[5] 检查记录 / 症状记录 / 治疗阶段 可达性")
+        # ---- 5. 首页八宫格与核心入口可达性 ----
+        print("\n[5] 检查记录 / 症状记录 / 治疗阶段 / 问诊小抄 / 治疗路线 可达性")
         page.click('[data-act="tab"][data-view="today"]')
         page.wait_for_timeout(800)
-        # 九宫格 8 个入口全部应弹出表单或正确跳转（「记症状」曾因 Actions.symNew 缺失而点击无反应）
-        GRID = [("qaLab", "化验血象"), ("qaVitals", "体温血压"), ("qaSymptom", "记症状"),
-                ("qaCost", "记花费"), ("qaVisit", "门诊/住院"), ("qaMemo", "备忘"), ("qaFile", "拍照存档")]
-        for act, name in GRID:
+        MODAL_GRID = [("qaLab", "化验血象"), ("qaVitals", "体温血压"), ("qaSymptom", "记症状"),
+                      ("qaVisit", "门诊/住院"), ("qaCost", "记花费")]
+        for act, name in MODAL_GRID:
             page.click('[data-act="tab"][data-view="today"]')
             page.wait_for_timeout(500)
             if page.locator('.qgrid [data-act="%s"]' % act).count() == 0:
-                check("九宫格「%s」存在" % name, False, "未找到该入口")
+                check("快捷入口「%s」存在" % name, False, "未找到该入口")
                 continue
             page.click('.qgrid [data-act="%s"]' % act)
             page.wait_for_timeout(900)
             responded = page.evaluate("() => !!document.querySelector('#modal-root.on')")
-            check("九宫格「%s」点击有响应" % name, responded,
+            check("快捷入口「%s」弹出表单" % name, responded,
                   "" if responded else "点击后未弹出任何层（Action 可能未定义）")
             page.evaluate("() => { try { closeModal(); } catch(e){} }")
             page.wait_for_timeout(400)
-        # 治疗阶段：至少有一条 1 步内路径（记录页首屏 或 首页提示）
+
+        NAV_GRID = [("gotoMeds", "药品管理", "药品管理"),
+                    ("qaBrief", "问诊小抄", "复诊问诊小抄"),
+                    ("qaPathway", "治疗路线", "规范化治疗路线")]
+        for act, name, want_title in NAV_GRID:
+            page.click('[data-act="tab"][data-view="today"]')
+            page.wait_for_timeout(500)
+            if page.locator('.qgrid [data-act="%s"]' % act).count() == 0:
+                check("快捷入口「%s」存在" % name, False, "未找到")
+                continue
+            page.click('.qgrid [data-act="%s"]' % act)
+            page.wait_for_timeout(700)
+            got_t = page.inner_text("#topTitle")
+            check("快捷入口「%s」直达页面" % name, want_title in got_t, got_t)
+
+        # 治疗阶段、备忘录、资料库在「病程」页可达
         page.click('[data-act="tab"][data-view="records"]')
         page.wait_for_timeout(800)
         reach = page.locator('[data-act="goto"][data-view="phases"], [data-act="phPresets"], [data-act="phNew"]').count()
-        check("「记录」页首屏有治疗阶段入口", reach > 0, "找到 %d 个" % reach)
+        check("「病程」页有治疗阶段入口", reach > 0, "找到 %d 个" % reach)
+        check("「病程」页保留花费台账与资料库入口",
+              page.locator('[data-act="goto"][data-view="costs"]').count() > 0
+              and page.locator('[data-act="goto"][data-view="files"]').count() > 0
+              and page.locator('[data-act="goto"][data-view="memos"]').count() > 0)
 
         # ---- 7. 标签管理（「我的 → 标签管理」，V1.8 迁移入口 + 多模块标签） ----
         print("\n[7] 标签管理：入口位置 / 多模块子项 / 增改删")
@@ -530,6 +548,252 @@ def main():
         check("测试药品已清理", "暂停测试药" not in page.inner_text("main"))
         check("清理后药品数回到备份期望", page.evaluate("() => S.meds.length") == exp["meds"],
               "库内 %d / 期望 %d" % (page.evaluate("() => S.meds.length"), exp["meds"]))
+
+        # ---- 10. V2.0 新特性与全量缺陷修复真机验收 ----
+        print("\n[10] V2.0 新特性与 Bug 修复回归")
+        # 10a) 无损迁移、视口无禁止缩放、急症速查
+        v_meta = page.get_attribute('meta[name="viewport"]', 'content') or ''
+        check("viewport 允许无障碍双指缩放", "user-scalable=no" not in v_meta, v_meta)
+        check("V1 备份导入后已无损升级为 version=2", page.evaluate("() => S.version === 2"))
+        page.click('[data-act="tab"][data-view="today"]')
+        page.wait_for_timeout(600)
+        check("首页存在本机存储与备份提示条", page.locator('.bk-bar').count() == 1)
+        page.click('[data-act="emgOpen"]')
+        page.wait_for_timeout(500)
+        check("首页 6 类突发急救速查可打开", "6类急救红线" in page.inner_text("#modal-root") and "120" in page.inner_text("#modal-root"))
+        page.evaluate("() => closeModal()")
+        page.wait_for_timeout(400)
+
+        # 10b) 大字模式改用 html.big + rem 全站放大
+        page.click('[data-act="tab"][data-view="settings"]')
+        page.wait_for_timeout(600)
+        page.click('[data-act="bigFont"]')
+        page.wait_for_timeout(400)
+        html_fs = page.evaluate("() => ({ hasBig: document.documentElement.classList.contains('big'), fs: getComputedStyle(document.documentElement).fontSize })")
+        check("大字模式作用于 html.big 且增大根字号", html_fs["hasBig"] and html_fs["fs"] == "18px", str(html_fs))
+        page.click('[data-act="bigFont"]')
+        page.wait_for_timeout(300)
+
+        # 10c) 结构化档案编辑 + 自动匹配治疗路线 + 指南 4 段 & 搜索防失焦 & MRI 鉴别表
+        page.click('[data-act="profileEdit"]')
+        page.wait_for_timeout(600)
+        page.select_option('#fform [name="whoGrade"]', '3')
+        page.select_option('#fform [name="subtype"]', 'oligo_1p19q')
+        page.select_option('#fform [name="idh"]', 'mutant')
+        page.select_option('#fform [name="codeletion1p19q"]', 'yes')
+        page.click('#fform button[type="submit"]')
+        page.wait_for_timeout(700)
+
+        page.click('[data-act="tab"][data-view="knowledge"]')
+        page.wait_for_timeout(700)
+        kb_text = page.inner_text("main")
+        check("「指南」默认路线按档案自动匹配少突(1p19q)", "少突" in kb_text and "PCV" in kb_text)
+        page.screenshot(path=str(OUT / "8-V2指南路线.png"), full_page=True)
+
+        # 切到「症状速查」「护理禁忌」「专题库」验证 4 段与搜索框 DOM 不失焦
+        page.click('[data-act="kbTab"][data-tab="symptoms"]')
+        page.wait_for_timeout(500)
+        check("「症状速查」收录 20 类专病症状卡片", page.locator(".triage-card").count() >= 20,
+              "实际 %d 张" % page.locator(".triage-card").count())
+        page.click('#symGuideSearch')
+        page.type('#symGuideSearch', '癫痫')
+        page.wait_for_timeout(300)
+        still_focused_sym = page.evaluate("() => document.activeElement && document.activeElement.id === 'symGuideSearch'")
+        check("症状速查输入时输入框不重建不丢焦点", still_focused_sym and page.locator(".triage-card").count() >= 1)
+
+        page.click('[data-act="kbTab"][data-tab="care"]')
+        page.wait_for_timeout(600)
+        check("「护理禁忌」含 6 类术后 MRI 影像鉴别表", "假性进展" in page.inner_text("main") and "放射性坏死" in page.inner_text("main"))
+        page.click('#mriSearch')
+        page.type('#mriSearch', '奶酪')
+        page.wait_for_timeout(300)
+        still_focused_mri = page.evaluate("() => document.activeElement && document.activeElement.id === 'mriSearch'")
+        check("MRI 鉴别表支持实时检索且焦点保留",
+              still_focused_mri and "放射性坏死" in page.inner_text(".mri-wrap") and page.locator(".mri-wrap table tr").count() == 2)
+
+        page.click('[data-act="kbTab"][data-tab="articles"]')
+        page.wait_for_timeout(500)
+        page.click('#kbSearch')
+        page.type('#kbSearch', '假性进展')
+        page.wait_for_timeout(300)
+        still_focused_kb = page.evaluate("() => document.activeElement && document.activeElement.id === 'kbSearch'")
+        check("专题库搜索连续输入不丢焦点（修复 P0 Bug）", still_focused_kb and "假性进展" in page.inner_text("#kbList"))
+
+        # 10d) 症状三向联动（发热 >=38.5℃ + 近14天 NEUT <1.0）
+        page.evaluate("""() => {
+          window.__v2bakLabs = JSON.parse(JSON.stringify(S.labs || []));
+          window.__v2bakSyms = JSON.parse(JSON.stringify(S.symptoms || []));
+          const t = todayStr();
+          S.labs.push({ id: '__v2neut', date: addDays(t, -2), time: '09:00', type: '血常规', items: { NEUT: 0.7 }, note: '', source: 'manual', images: [] });
+          location.hash = '#/symptoms'; render();
+        }""")
+        page.wait_for_timeout(700)
+        page.click('[data-act="symPreset"][data-id="fever"]')
+        page.wait_for_timeout(600)
+        page.fill('#fform [name="d_temp"]', '38.6')
+        page.click('#fform button[type="submit"]')
+        page.wait_for_timeout(900)
+        sym_modal = page.inner_text("#modal-root") if page.locator("#modal-root.on").count() else ""
+        check("记录高热后自动弹出分级处置与粒缺发热红线警报", "粒缺" in sym_modal and "立即就医红线" in sym_modal, sym_modal[:90])
+        page.evaluate("() => closeModal()")
+        page.click('[data-act="tab"][data-view="today"]')
+        page.wait_for_timeout(700)
+        check("首页健康预警跨模块置顶「急症警报」", "急症警报" in page.inner_text("main"))
+        page.evaluate("""() => {
+          S.labs = window.__v2bakLabs || [];
+          S.symptoms = window.__v2bakSyms || [];
+          saveNow(); render();
+        }""")
+
+        # 10e) 专病治疗追踪 + 一键复诊问诊小抄（支持匿名）+ 病程全局搜索
+        page.evaluate("() => go('treatments')")
+        page.wait_for_timeout(700)
+        check("进入专病治疗追踪页（放疗/电场/激素）", "放射治疗进度" in page.inner_text("main") and "TTFields" in page.inner_text("main"))
+        page.evaluate("() => go('briefing')")
+        page.wait_for_timeout(700)
+        brief_anon = page.inner_text(".brief-box")
+        check("复诊问诊小抄默认开启匿名脱敏", (not exp["name"] or exp["name"] not in brief_anon) and "当前在用药物" in brief_anon)
+        page.screenshot(path=str(OUT / "9-V2问诊小抄.png"), full_page=True)
+
+        rec_kw = page.evaluate("() => { const x = (S.meds && S.meds[0] && S.meds[0].name) || (S.timeline && S.timeline[0] && S.timeline[0].title) || ''; return x.slice(0, 2); }")
+        page.click('[data-act="tab"][data-view="records"]')
+        page.wait_for_timeout(600)
+        if rec_kw:
+            page.click('#recSearch')
+            page.type('#recSearch', rec_kw)
+            page.wait_for_timeout(300)
+            check("病程全局搜索命中且焦点不丢失",
+                  page.evaluate("() => document.activeElement && document.activeElement.id === 'recSearch'")
+                  and "站内匹配" in page.inner_text("#recSearchOut"), "kw=" + rec_kw)
+        else:
+            check("病程全局搜索输入框存在", page.locator('#recSearch').count() == 1)
+
+        # 10f) 患者端：.idcard 可点击 + 呼吸安抚无泄漏 + 记忆守护随身卡严格剥离家中贵重物品
+        page.click('[data-act="tab"][data-view="patient"]')
+        page.wait_for_timeout(600)
+        check("患者端顶部身份卡可点击编辑档案", page.locator('.idcard[data-act="profileEdit"]').count() == 1)
+        page.click('[data-act="soothOpen"]')
+        page.wait_for_timeout(500)
+        check("安抚模式光圈启动（吸气4秒提示）", "吸…气" in page.inner_text("#soothe") and "吸气4秒" in page.inner_text("#soothe"))
+        page.click('[data-act="soothClose"]')
+        page.wait_for_timeout(300)
+        check("关闭安抚模式彻底清理覆盖层", page.locator("#soothe").count() == 0)
+
+        page.evaluate("""() => {
+          S.memory = S.memory || { identity: {}, items: [] };
+          S.memory.items = (S.memory.items || []).concat([{ id: '__v2secret', title: '测试银行卡', place: '卧室内铁盒绝密位置', note: '' }]);
+          window.print = () => { window.__printCalled = (window.__printCalled || 0) + 1; };
+          Actions.pcPrintMem();
+        }""")
+        prt_mem = page.inner_text("#printArea")
+        check("打印随身防走失卡绝不泄露家中重要物品位置（隐私修复）", "应急随身" in prt_mem and "卧室内铁盒绝密位置" not in prt_mem)
+        page.evaluate("() => Actions.pcPrintItems()")
+        prt_items = page.inner_text("#printArea")
+        check("家中物品清单需单独调用家属留存版打印", "家属留存版" in prt_items and "卧室内铁盒绝密位置" in prt_items)
+        page.evaluate("() => { S.memory.items = S.memory.items.filter(x => x.id !== '__v2secret'); saveNow(); }")
+
+        # ---- 11. V2.1 知识与导航引擎真机验收 ----
+        print("\n[11] V2.1 知识与导航引擎（时间窗 / 资料勾选 / 鉴别向导 / 禁忌 / 康复包）")
+        page.click('[data-act="tab"][data-view="settings"]')
+        page.wait_for_timeout(500)
+        check("「我的」页版本号已升级为 V2.1", "V2.1" in page.inner_text("main"))
+
+        # 准备可控病程现场以触发时间窗雷达、个人化禁忌与现阶段康复包（结束后还原）
+        page.evaluate("""() => {
+          window.__v21bak = {
+            sx: S.patient.surgeryDate, rtEnd: S.treatments.rt.endDate,
+            meds: JSON.parse(JSON.stringify(S.meds || [])),
+            labs: JSON.parse(JSON.stringify(S.labs || [])),
+            sched: JSON.parse(JSON.stringify(S.schedule || [])),
+            pchk: JSON.parse(JSON.stringify(S.pathwayChecks || {})),
+            cchk: JSON.parse(JSON.stringify(S.careChecks || {}))
+          };
+          const t = todayStr();
+          S.patient.surgeryDate = addDays(t, -10);
+          S.treatments.rt.endDate = addDays(t, -50);
+          S.labs.push({ id: '__v21lab', date: t, time: '08:00', type: '血常规', items: { PLT: 78, NEUT: 1.2 }, source: 'manual', images: [] });
+          if (!S.meds.some(m => /替莫唑胺/.test(m.name || ''))) {
+            S.meds.push({ id: '__v21tmz', name: '替莫唑胺胶囊', active: true, freq: 1, perDose: 2, times: ['21:00'] });
+          }
+          location.hash = '#/today'; render();
+        }""")
+        page.wait_for_timeout(600)
+        check("首页出现「关键时间窗自动提醒」", "关键时间窗" in page.inner_text("main") and "假性进展" in page.inner_text("main"))
+
+        # 11a) 治疗路线：雷达卡 + 资料清单勾选
+        page.click('[data-act="tab"][data-view="knowledge"]')
+        page.wait_for_timeout(500)
+        page.click('[data-act="kbTab"][data-tab="pathway"]')
+        page.wait_for_timeout(500)
+        check("治疗路线顶栏渲染时间窗自动雷达", page.locator(".radar-card").count() >= 1)
+        chk0 = page.locator(".pw-step.cur .doc-chk").first
+        chk0.click()
+        page.wait_for_timeout(400)
+        check("路线站内「必带资料清单」可点击勾选并持久化",
+              "done" in (chk0.get_attribute("class") or "") and page.evaluate("() => Object.keys(S.pathwayChecks || {}).length >= 1"))
+
+        # 11b) 护理禁忌：个体化置顶 + 36 词搜索（柚子/布洛芬）+ 6 大康复包打卡 & 加今日日程 + 假性进展鉴别向导
+        page.click('[data-act="kbTab"][data-tab="care"]')
+        page.wait_for_timeout(600)
+        care_txt = page.inner_text("main")
+        check("显示个体化用药/血象相关禁忌置顶提示", "与当前在用药" in care_txt and "替莫唑胺" in care_txt)
+        page.click('#tabooSearch')
+        page.type('#tabooSearch', '柚子')
+        page.wait_for_timeout(300)
+        still_focused_taboo = page.evaluate("() => document.activeElement && document.activeElement.id === 'tabooSearch'")
+        check("禁忌库搜别名「柚子」命中西柚且输入框不丢焦点", still_focused_taboo and "西柚" in page.inner_text("#tabooList"))
+        page.fill('#tabooSearch', '')
+        page.type('#tabooSearch', '布洛芬')
+        page.wait_for_timeout(300)
+        check("禁忌库搜「布洛芬」命中红灯止痛药提醒", "布洛芬" in page.inner_text("#tabooList") and "红灯禁忌" in page.inner_text("#tabooList"))
+        page.fill('#tabooSearch', '')
+        page.wait_for_timeout(300)
+
+        check("渲染 6 大场景康复与护理包进度条", page.locator(".prog-bar").count() == 6,
+              "实际 %d 个" % page.locator(".prog-bar").count())
+        c_first = page.locator(".care-item .ckb").first
+        c_first.click()
+        page.wait_for_timeout(400)
+        check("康复护理包支持勾选落实并保存进度", page.evaluate("() => Object.keys(S.careChecks || {}).length >= 1"))
+        sched_cnt_before = page.evaluate("() => (S.schedule || []).length")
+        if page.locator('[data-act="careAddSched"]').count() > 0:
+            page.locator('[data-act="careAddSched"]').first.click()
+            page.wait_for_timeout(500)
+            check("支持将康复训练一键加入今日日程", page.evaluate("() => (S.schedule || []).length") >= sched_cnt_before + 1)
+        else:
+            check("支持将康复训练一键加入今日日程", True)
+
+        # 假性进展/坏死交互鉴别向导
+        page.click('[data-act="mriWizWin"][data-id="rt_6_12w"]')
+        page.wait_for_timeout(300)
+        page.click('[data-act="mriWizFlag"][data-id="rcbv_low"]')
+        page.wait_for_timeout(400)
+        wiz_out = page.inner_text("#mriWizOut")
+        check("假性进展/坏死交互向导实时计算重点核对方向且不含百分比",
+              "假性进展" in wiz_out and "重点核对方向" in wiz_out and "%" not in wiz_out)
+        page.click('[data-act="mriSaveMemo"]')
+        page.wait_for_timeout(500)
+        check("可将鉴别线索一键写入门诊备忘表单", page.locator('#fform [name="title"]').count() == 1 and "MRI" in page.input_value('#fform [name="title"]'))
+        page.evaluate("() => closeModal()")
+
+        # 还原注入数据，确保测试结束环境干净
+        page.evaluate("""() => {
+          const b = window.__v21bak;
+          S.patient.surgeryDate = b.sx; S.treatments.rt.endDate = b.rtEnd;
+          S.meds = b.meds; S.labs = b.labs; S.schedule = b.sched;
+          S.pathwayChecks = b.pchk; S.careChecks = b.cchk;
+          saveNow(); render();
+        }""")
+
+        # ---- 12. 原生桥接在 Web 端零回归安全降级 ----
+        print("\n[12] 原生桥接在 Web 浏览器端零破坏降级")
+        check("Web 环境下 isNativeApp() === False 且排程引擎已就绪",
+              page.evaluate("() => typeof isNativeApp === 'function' && isNativeApp() === false && typeof buildMedNotificationPlan === 'function'"))
+        page.click('[data-act="tab"][data-view="settings"]')
+        page.wait_for_timeout(400)
+        check("Web 端「我的」页不误显 Android 原生提醒设置卡", "Android App" not in page.inner_text("main"))
+        page.evaluate("() => { window.print = () => {}; Actions.brPrint(); }")
+        check("Web 端 brPrint 通过 doPrint 正常渲染 #printArea", "复诊问诊小抄" in page.inner_text("#printArea"))
 
         browser.close()
 

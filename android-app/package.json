@@ -1,0 +1,22 @@
+{
+  "name": "weiguang-care-android",
+  "version": "2.1.0",
+  "private": true,
+  "description": "微光同行 · 胶友护理台 Android 打包壳工程（Capacitor 7）",
+  "scripts": {
+    "prepare:www": "node scripts/prepare-www.mjs",
+    "sync": "node scripts/prepare-www.mjs && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/app": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/filesystem": "^7.0.0",
+    "@capacitor/local-notifications": "^7.0.0",
+    "@capacitor/share": "^7.0.0",
+    "@capacitor/status-bar": "^7.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.0.0"
+  }
+}

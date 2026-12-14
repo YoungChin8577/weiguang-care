@@ -2,7 +2,6 @@
 /* ============ 资料库（病历照片/文件存储） ============ */
 Routes.files = { title: '资料库', tab: 'records', back: true, render: renderFiles };
 const FL = { kind: '' };
-/* 资料库分类：用户可自定义（「我的 → 标签管理 → 资料库分类」）；图标按名字匹配，未知名字用兜底图标 */
 const FILE_ICONS = { 病历: '📋', 检查报告: '🩻', 影像资料: '🎞️', 出院小结: '📄', 发票收据: '🧾', 证件: '🪪', 其他: '📁' };
 function fileIcon(kind) { return FILE_ICONS[kind] || '📁'; }
 
@@ -11,22 +10,22 @@ function renderFiles() {
   if (FL.kind) list = list.filter(x => x.kind === FL.kind);
   let html = '';
   html += card('📁 电子资料存档',
-    '<p class="small muted" style="margin:0 0 10px">门诊病历、出院小结、检查报告、影像光盘封面、发票…拍照或上传文件（支持 PDF），按阶段分类永久保存，换手机前记得导出备份。</p>' +
+    '<p class="small muted" style="margin:0 0 10px">门诊病历、出院小结、检查报告、影像光盘封面、发票…拍照或上传文件（支持 PDF），按阶段分类保存，换手机前记得导出备份。</p>' +
     '<div class="rowgap"><button class="btn" data-act="fileNew">＋ 上传/拍照</button></div>');
   html += chipBar('<span class="chip' + (FL.kind === '' ? ' on' : '') + '" data-act="fileFilter" data-id="">全部(' + S.files.length + ')</span>' +
     tagNames('fileKinds').map(k => { const n = S.files.filter(x => x.kind === k).length; return n ? '<span class="chip' + (FL.kind === k ? ' on' : '') + '" data-act="fileFilter" data-id="' + esc(k) + '">' + fileIcon(k) + ' ' + esc(k) + '(' + n + ')</span>' : ''; }).join(''),
     { key: 'files.kinds', collapse: true, style: 'margin-bottom:10px' });
   html += list.length ? card('', list.map(x => {
     const thumb = (x.images || [])[0];
-    const isImg = thumb && thumb.startsWith('data:image');
+    const isImg = typeof thumb === 'string' && thumb.startsWith('data:image');
     return '<div class="item" data-act="fileDetail" data-id="' + x.id + '">' +
-      (thumb ? '<span class="ic"><img src="' + thumb + '" style="width:44px;height:44px;object-fit:cover;border-radius:9px"></span>' : '<span class="ic">' + fileIcon(x.kind) + '</span>') +
+      (isImg ? '<span class="ic"><img src="' + thumb + '" style="width:44px;height:44px;object-fit:cover;border-radius:9px"></span>' : '<span class="ic">' + (thumb ? '📄' : fileIcon(x.kind)) + '</span>') +
       '<div class="bd"><div class="tt">' + esc(x.name) + '</div><div class="sub">' + fileIcon(x.kind) + ' ' + esc(x.kind) + ' · ' + fmtDay(x.date) + ' · ' + (x.images || []).length + '个文件</div>' +
       (x.note ? '<div class="sub">' + esc(x.note).slice(0, 40) + '</div>' : '') + phaseTag(x.phaseId) + '</div><span class="rt">›</span></div>';
   }).join('')) : card('', emptyBox('📁', '还没有资料，拍一张病历试试', '<button class="btn mini" data-act="fileNew">＋ 上传/拍照</button>'));
   return html;
 }
-Actions.fileFilter = el => { FL.kind = el.dataset.id; render(); };
+Actions.fileFilter = el => { FL.kind = el.dataset.id; render({ keepScroll: true }); };
 Actions.fileNew = () => {
   openForm({
     title: '上传资料',
@@ -52,7 +51,7 @@ Actions.fileDetail = el => {
     (getPhase(x.phaseId) ? '<tr><th>阶段</th><td>' + phaseTag(x.phaseId) + '</td></tr>' : '') +
     (x.note ? '<tr><th>备注</th><td>' + esc(x.note) + '</td></tr>' : '') + '</table>';
   (x.images || []).forEach((u, i) => {
-    if (u.startsWith('data:image')) body += '<div style="margin-top:10px"><img src="' + u + '" style="width:100%;border-radius:12px;border:1px solid var(--line);cursor:pointer" data-act="lb" data-s="fd' + x.id + '" data-i="' + i + '"></div>';
+    if (typeof u === 'string' && u.startsWith('data:image')) body += '<div style="margin-top:10px"><img src="' + u + '" style="width:100%;border-radius:12px;border:1px solid var(--line);cursor:pointer" data-act="lb" data-s="fd' + x.id + '" data-i="' + i + '"></div>';
     else body += '<div class="rowgap" style="margin-top:10px"><a class="btn ghost" href="' + u + '" download="' + esc(x.name) + '-' + (i + 1) + '.pdf">⬇️ 打开/下载文件 ' + (i + 1) + '</a></div>';
   });
   stripMap['fd' + x.id] = x.images || [];
@@ -65,13 +64,13 @@ Actions.fileDetail = el => {
 };
 Actions.fileOcr = el => {
   const x = byId(S.files, el.dataset.id);
-  const img = (x.images || []).find(u => u.startsWith('data:image'));
+  const img = (x.images || []).find(u => typeof u === 'string' && u.startsWith('data:image'));
   const out = $('#fileOcrOut');
   if (!img) { toast('没有可识别的图片', 'warn'); return; }
   out.innerHTML = '<div class="alert info"><span class="em">⏳</span><div id="fileOcrProg">准备识别引擎…（首次需联网下载模型）</div></div>';
   ocrImage(img, (st, p) => { const pr = $('#fileOcrProg'); if (pr) pr.textContent = ocrStatusCN(st) + ' ' + Math.round((p || 0) * 100) + '%'; })
     .then(t => {
-      out.innerHTML = '<div class="fhead" style="margin-left:0">识别结果（可复制保存）</div><textarea id="fileOcrText" rows="8" style="width:100%;border:1.5px solid #dde4e2;border-radius:11px;padding:10px;font-size:13px">' + esc(t) + '</textarea>' +
+      out.innerHTML = '<div class="fhead" style="margin-left:0">识别结果（可复制保存）</div><textarea id="fileOcrText" rows="8" class="inp" style="font-size:.84rem">' + esc(t) + '</textarea>' +
         '<div class="rowgap" style="margin-top:8px"><button class="btn" data-act="fileOcrSave" data-id="' + x.id + '">存入备注</button><button class="btn ghost" data-act="fileOcrCopy">复制</button></div>';
     })
     .catch(() => { out.innerHTML = '<div class="alert warn"><span class="em">⚠️</span><div>识别失败（可能未联网），请稍后再试。</div></div>'; });
@@ -108,5 +107,5 @@ Actions.fileEdit = el => {
 };
 Actions.fileDel = el => {
   closeModal();
-  confirmSheet('确定删除该资料吗？', () => { delById(S.files, el.dataset.id); save(); render(); toast('已删除'); });
+  confirmSheet('确定删除该资料吗？', () => { delById(S.files, el.dataset.id); save(); render({ keepScroll: true }); toast('已删除'); });
 };

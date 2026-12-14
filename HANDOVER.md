@@ -1,6 +1,6 @@
 # 微光同行 · 胶质瘤护理台 —— 项目接管文档
 
-> 接管日期：2026-09-23 ｜ 工作区：`D:\WorkBuddy\胶友互助\胶友护理台`
+> 接管日期：2026-09-23 ｜ 工作区：`D:\WorkBuddy\胶友互助\06_互动工具\胶友护理台`
 > 迁入来源：`D:\Zcode\YoungChin\glioma-care`（**原目录保留，未修改**）
 
 ---
@@ -36,10 +36,10 @@
 | 项 | 内容 |
 |---|---|
 | 形态 | 纯前端单页应用，Vanilla JS，**零运行时依赖、零上传** |
-| 源码 | `js/`（core/data/charts/ocr/app）+ `js/modules/`（13 个业务模块）+ `css/style.css` |
-| 构建 | `node build.mjs` → 把 CSS/JS 内联进单文件，产出 `dist/微光同行-胶友护理台(单文件版).html`（235 KB） |
-| 存储 | IndexedDB 库 `weiguang-care`，store `kv`（状态）+ `snaps`（存档快照）；失败自动降级 localStorage |
-| 本地服务 | `server.js`（Node，默认 8765，含局域网 IP 提示与 `/__save` 测试上传端点） |
+| 源码 | `js/`（core/clinical/lab-parser/data-guides/data-presets/charts/ocr/app）+ `js/modules/`（17 个业务模块）+ `css/style.css` |
+| 构建 | `node build.mjs` → 把 CSS/JS 25 个脚本内联进单文件，产出 `dist/微光同行-胶友护理台(单文件版).html`（约 411 KB） |
+| 存储 | IndexedDB 库 `weiguang-care`，store `kv`（`version: 2` 状态，支持 `migrateV1ToV2` 无损升级）+ `snaps`（存档快照）；失败自动降级 localStorage |
+| 本地服务 | `server.js`（Node，默认 8765，严格路径穿越校验；`/__save` 测试上传端点默认禁用 403，仅 `--dev` 或 `ALLOW_DEV_SAVE=1` 开启） |
 | OCR | 双引擎：PaddleOCR 主 + Tesseract.js 备；首次需联网下载 20~40 MB 模型，之后可离线 |
 | 代码风格 | `'use strict'`、箭头函数、模板字符串、`data-act` 事件委托、`esc()` 转义 |
 
@@ -48,22 +48,23 @@
 ## 3. 目录结构
 
 ```
-胶友护理台/
+06_互动工具/胶友护理台/
 ├─ index.html                    # 开发版入口（引用外链 css/js）
 ├─ build.mjs                     # 构建脚本 → 产出 dist 单文件版；--check 做防漂移校验
 ├─ server.js                     # 本地静态服务（8765）
 ├─ 启动护理台.bat                # 双击启动：优先 node，回退 python
 ├─ css/style.css
 ├─ js/
-│  ├─ core.js  data.js  charts.js  ocr.js  app.js   ← core.js 顶部是版本号唯一来源
-│  └─ modules/  today labs meds symptoms timeline costs files memos dates patient knowledge settings
+│  ├─ core.js  clinical.js  lab-parser.js  data-guides.js  data-presets.js  charts.js  ocr.js  app.js   ← core.js 顶部是版本号唯一来源
+│  └─ modules/  today records pathway treatments briefing labs meds symptoms timeline costs files memos dates patient knowledge settings tags
 ├─ dist/                         # ★ 当前交付物（发病友群用）
-│  └─ 微光同行-胶友护理台(单文件版).html     ← 构建产物，文件名固定，版本号在应用内
-├─ releases/                     # 历史发布版归档（V1.4 等），配 README 说明版本差异
+│  └─ 微光同行-胶友护理台(单文件版).html     ← 构建产物，文件名固定，版本号在应用内（V2.1）
+├─ releases/                     # 历史发布版归档（V1.4–V2.1），配 README 说明版本差异
 ├─ docs/产品设计文档-微光同行胶质瘤护理台.md
 ├─ tools/
 │  ├─ ocr-test/                  # OCR 准确率回归（仿真化验单 16 项）
-│  └─ verify-e2e.py              # 端到端验收脚本
+│  ├─ test-clinical.mjs          # 临床规则 / 解析器 / 导航引擎单测（19 项）
+│  └─ verify-e2e.py              # 端到端验收脚本（含 V2.0 / V2.1 全特性与缺陷回归）
 ├─ backups/                      # 数据备份（含隐私，已 gitignore）
 └─ .workbuddy/memory/            # 项目记忆
 ```
@@ -80,7 +81,8 @@ node build.mjs --check
 # 局域网服务（手机同 WiFi 访问）
 node server.js            # 或双击 启动护理台.bat
 
-# 端到端验收（需 Python + Playwright）
+# 端到端与临床回归验收
+node tools/test-clinical.mjs        # 临床规则 / 解析器 / 周期余量 / 迁移单测
 python tools/verify-e2e.py          # 测源码版，需先起 server.js
 python tools/verify-e2e.py --file   # 测单文件版（file://）
 
@@ -111,33 +113,35 @@ git add -A && git commit -m "V1.6: ..."
 
 | 字段 | 说明 |
 |---|---|
-| `patient` | 姓名/性别/出生/诊断/分子分型/手术日期/过敏史/慢性病 |
+| `patient` | 姓名/性别/出生/诊断/分子简述/手术日期/过敏史 + **`profile` 结构化专病档案**（WHO分级/分型/IDH/MGMT/1p19q/TERT/H3K27M/功能区/切除程度/KPS） |
+| `treatments` | **放疗进度（`rt`）、肿瘤电场每日佩戴（`ttf.logs`）、激素递减计划（`steroids.steps`）** |
 | `phases` | 治疗阶段（名称/起止/颜色/周期天数） |
 | `labs` | 检查记录（含数值、参考区间、图片、OCR 原文） |
-| `meds` / `medLogs` | 药品（规格/剂量/频次/自费/服用时点/周期/库存）与服药打卡 |
-| `symptoms` | 症状记录（14 类预设 + 严重度 + 处理与恢复） |
-| `timeline` | 诊疗时间线（门诊/住院/手术/放疗/化疗/复查） |
-| `costs` | 花费台账（13 类 + 子费用 + 发票图） |
-| `memos` / `dates` | 备忘、倒数日（支持循环） |
+| `meds` / `medLogs` | 药品（规格/0.25步进剂量/频次/自费/服用时点/周期/库存/`createdAt`）与服药打卡 |
+| `symptoms` | 症状记录（20类预设+其他 + 严重度 + 触发三向红旗预警 + 恢复记录） |
+| `timeline` | 诊疗与 MRI 时间线（门诊/住院/手术/放疗/化疗/复查/**结构化 MRI 序列与结论**） |
+| `costs` | 花费台账（14 类 + 子费用 + 发票图，**完整保留在二级入口**） |
+| `memos` / `dates` | 备忘（含复诊问诊模板，日历月边界钳制）、倒数日（支持循环） |
 | `files` | 资料库（病历/报告/影像/发票） |
-| `schedule` | 患者端每日日程（吃饭/吃药/睡觉/活动） |
-| `soothing` | 安抚呼吸模式内容 |
-| `memory` | 记忆守护（防走失应急卡 + 重要物品登记） |
+| `schedule` | 患者端每日日程（吃饭/吃药/睡觉/活动，支持删改停用） |
+| `soothing` | 单状态机 4s 吸气 / 6s 呼气安抚呼吸模式内容 |
+| `memory` | 记忆守护（防走失应急卡 + 重要物品登记，**打印严格拆分**） |
 | `knowledge` | 知识库自定义条目 |
-| `checkins` | 打卡记录（按日期） |
-| `settings` | 大字模式等 |
+| `checkins` | 每日患者日程打卡记录（按日期） |
+| `pathwayChecks` / `careChecks` | **V2.1 路线站必带资料打包勾选状态、6 大康复护理包落实打卡状态** |
+| `settings` | `bigFont`（`html.big` + `rem`）、`lastBackupAt` |
 
 另：`snaps` store 存「存档快照」，是应用内的回滚保险。
 
-## 6. 功能地图（5 个主 Tab / 11 个模块）
+## 6. 功能地图（5 个主 Tab / 17 个业务模块）
 
 | Tab | 模块 |
 |---|---|
-| 🏠 今日 | 健康预警、今日用药打卡、今日日程勾选、倒数日、快速记录 |
-| 📋 记录 | 检查记录（OCR + 智能异常提示 + 趋势图 + CSV）、**药品管理**（替莫唑胺 5/28 周期自动算第 X 天；「暂停使用/停用」不打卡不扣余量）、症状记录、诊疗时间线、治疗阶段、花费台账、资料库、备忘、倒数日 |
-| 💛 患者端 | 大字每日提示卡（可勾选）、安抚呼吸、记忆守护（应急卡 + 物品登记）、可打印 |
-| 📚 知识 | 15 篇内置照护经验 + 粘贴导入 WPS/病友群内容 |
-| ⚙️ 我的 | 患者档案、导出/导入 JSON、存档快照、CSV 导出、大字模式、关于与免责声明 |
+| 🏠 今日 | 备份提醒条、6 类突发急救速查、活跃健康预警（仅近 30 天最新值+发热↔NEUT 联动）、**关键时间窗自动提醒**、今日用药打卡、专病执行快捷卡、今日日程、护理贴士、快速记录 |
+| 📋 病程 | **站内全局搜索 + 一键生成「复诊问诊小抄」（支持匿名）**；含治疗阶段、**专病治疗追踪**、检查记录（OCR + 趋势 + 对比 + CSV）、药品管理（`ANC≥1.5 && PLT≥100` 统一阈值；周期药休药期余量推算；交互警示）、20 类症状分级分诊、诊疗与 MRI 时间线、花费台账（二级入口）、资料库、备忘、倒数日 |
+| 🧭 指南 | **4 段知识与导航引擎**：分型匹配的 8 站治疗路线（**时间窗自动雷达 + 分型决策分支 + 必带资料打包勾选**）；20 类症状速查；**36 词个体化禁忌速查 + 6 大可打卡康复包（可加今日日程）+ 假性进展/坏死交互鉴别向导 & MRI 对照表**；14 篇专题库 + WPS 导入 |
+| 💛 患者端 | 大字每日提示卡（可勾选）、单状态机 4s/6s 安抚呼吸、记忆守护（随身防走失卡与家中贵重物品分开打印） |
+| ⚙️ 我的 | 结构化患者档案、标签管理、导出/导入 JSON（轻量备份保留同机附件）、存档快照、CSV 导出、全站大字模式、使用指南与免责声明 |
 
 顶栏：`‹` 返回、页面标题、「胶友互助 · 病友群工具」标识。
 
@@ -149,7 +153,8 @@ git add -A && git commit -m "V1.6: ..."
 微光同行-胶友护理台V1.2（增加周期备忘提醒）
 微光同行-胶友护理台V1.3（增加指标检测就医提示）
 微光同行-胶友护理台-V1.4.html                        （9/10，已发病友群）
-dist/微光同行-胶友护理台(单文件版).html               ← V1.5，当前基线
+微光同行-胶友护理台-V1.6~V2.0.html                  （9/23~12/14，全周期专病重构与缺陷清零）
+dist/微光同行-胶友护理台(单文件版).html               ← V2.1（12/14），第三阶段知识与导航引擎当前基线
 ```
 
 ⚠️ 早期还有一个**同时期但独立**的原型 `胶友互助/胶质瘤患者护理台.html`（8/21，库名 `glioma_care_v1`），
@@ -194,10 +199,10 @@ V1.5 的功能内容与 9/13 构建产物一致 —— 相对 V1.4 **唯一功�
 
 | 级别 | 问题 | 说明 |
 |---|---|---|
-| P1 | `file://` 多 origin 陷阱 | 换浏览器/换打开方式即「数据不见了」，见第 0 节 |
-| P1 | 导入用动态 `input` 触发 | 桌面浏览器实测可用；但**未挂载到 DOM 的 input 调用 click()，在 iOS Safari 上可能被拦截**，手机上导入需留意 |
+| P1 | `file://` 多 origin 陷阱 | 换浏览器/换打开方式即「数据不见了」，见第 0 节（V2.0 已在首页与设置页增加常态化备份提醒） |
+| ~~P1~~ | ~~导入用动态 `input` 触发~~ | **V2.0 已修复**：改为通过 `#file-picker-host` 挂载真实 DOM 节点触发，兼容 iOS Safari |
 | P2 | 数据明文存储 | 患者身份、病理、分子分型明文存 IndexedDB，无加密；`backups/` 已 gitignore，勿外传 |
-| P2 | OCR 首次需联网 | 需下载 20~40 MB 模型；离线环境首次不可用 |
+| P2 | OCR 首次需联网 | 需下载 20~40 MB 模型；离线环境首次不可用（V2.0 已加 30s 超时提示与直接粘贴兜底） |
 | P3 | 图片以 base64 入库 | 大量照片会撑大 IndexedDB 并拖慢启动 |
 | P3 | 设计文档命名未跟进 | `docs/产品设计文档-微光同行胶质瘤护理台.md` 仍用旧品牌名，内容含 PRD v1.0，属历史文档未改 |
 

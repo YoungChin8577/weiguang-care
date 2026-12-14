@@ -1,13 +1,18 @@
 // 微光同行 · 胶友护理台 - 本地静态服务器（手机可通过局域网访问）
 const http = require('http'), fs = require('fs'), path = require('path');
-const root = __dirname;
+const root = path.resolve(__dirname);
 const PORT = process.env.PORT || 8765;
-const mime = { html:'text/html; charset=utf-8', css:'text/css; charset=utf-8', js:'text/javascript; charset=utf-8',
-  json:'application/json; charset=utf-8', png:'image/png', jpg:'image/jpeg', svg:'image/svg+xml', ico:'image/x-icon', md:'text/plain; charset=utf-8' };
+const ALLOW_SAVE = process.argv.includes('--dev') || process.env.ALLOW_DEV_SAVE === '1';
+const mime = {
+  html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8',
+  json: 'application/json; charset=utf-8', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml', ico: 'image/x-icon', md: 'text/plain; charset=utf-8'
+};
 http.createServer((req, res) => {
-  let p = decodeURIComponent(req.url.split('?')[0]);
-  /* 测试辅助：保存页面提交的图片（base64 dataURL）到 test-data/ */
+  let p = '/';
+  try { p = decodeURIComponent((req.url || '/').split('?')[0]); } catch (_) { res.writeHead(400); return res.end('Bad Request'); }
+  /* 测试辅助写盘端点：仅在显式 --dev 或 ALLOW_DEV_SAVE=1 时开启 */
   if (req.method === 'POST' && p === '/__save') {
+    if (!ALLOW_SAVE) { res.writeHead(403); return res.end('Disabled (use --dev to enable)'); }
     let body = '';
     req.on('data', c => { body += c; if (body.length > 25e6) req.destroy(); });
     req.on('end', () => {
@@ -22,17 +27,17 @@ http.createServer((req, res) => {
     return;
   }
   if (p === '/') p = '/index.html';
-  const f = path.join(root, p);
-  if (!f.startsWith(root)) { res.writeHead(403); return res.end('Forbidden'); }
-  fs.readFile(f, (e, d) => {
+  const rel = p.replace(/^\/+/, '');
+  const full = path.resolve(root, rel);
+  if (full !== root && !full.startsWith(root + path.sep)) { res.writeHead(403); return res.end('Forbidden'); }
+  fs.readFile(full, (e, d) => {
     if (e) { res.writeHead(404); return res.end('Not Found'); }
-    res.writeHead(200, { 'Content-Type': mime[path.extname(f).slice(1).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.writeHead(200, { 'Content-Type': mime[path.extname(full).slice(1).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
     res.end(d);
   });
 }).listen(PORT, () => {
   console.log('微光同行 · 胶友护理台已启动');
   console.log('本机访问: http://localhost:' + PORT);
-  require('os').networkInterfaces();
   const os = require('os'), nets = os.networkInterfaces();
   for (const name of Object.keys(nets)) for (const n of nets[name] || [])
     if (n.family === 'IPv4' && !n.internal) console.log('手机访问(同一WiFi): http://' + n.address + ':' + PORT);

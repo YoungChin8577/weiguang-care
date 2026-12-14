@@ -3,8 +3,8 @@ import Jimp from 'jimp';
 import { createWorker } from 'tesseract.js';
 import fs from 'fs';
 
-/* —— 复用应用真实解析器（从 data.js 提取，保证测试=实现） —— */
-const src = fs.readFileSync('../../js/data.js', 'utf8');
+/* —— 复用应用真实解析器（从 clinical.js + lab-parser.js 提取，保证测试=实现） —— */
+const src = fs.readFileSync('../../js/clinical.js', 'utf8') + '\n' + fs.readFileSync('../../js/lab-parser.js', 'utf8');
 const { parseLabText } = new Function(src + '\nreturn { parseLabText: typeof parseLabText !== "undefined" ? parseLabText : null, REF: typeof REF !== "undefined" ? REF : null };')();
 if (typeof parseLabText !== 'function') { console.error('解析器提取失败'); process.exit(1); }
 

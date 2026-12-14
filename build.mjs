@@ -8,18 +8,53 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 
-// 用 fileURLToPath 解码，兼容中文/空格路径（原 .pathname 写法在中文路径下会变成 %XX 编码而失败）
+// 用 fileURLToPath 解码，兼容中文/空格路径
 const root = dirname(fileURLToPath(import.meta.url));
 const read = p => readFileSync(join(root, p), 'utf8');
 
-// 交付物文件名固定；版本号在应用内「我的 → 关于」显示，便于发群分发时辨认
 const OUT_NAME = '微光同行-胶友护理台(单文件版).html';
 const out = join(root, 'dist', OUT_NAME);
 
-const scripts = ['core', 'data', 'charts', 'ocr', 'modules/today', 'modules/records', 'modules/labs', 'modules/meds', 'modules/symptoms', 'modules/timeline', 'modules/costs', 'modules/files', 'modules/memos', 'modules/dates', 'modules/patient', 'modules/knowledge', 'modules/settings', 'modules/tags', 'app'];
+const scripts = [
+  'core',
+  'native',
+  'clinical',
+  'lab-parser',
+  'data-guides',
+  'data-presets',
+  'charts',
+  'ocr',
+  'modules/today',
+  'modules/records',
+  'modules/pathway',
+  'modules/treatments',
+  'modules/briefing',
+  'modules/labs',
+  'modules/meds',
+  'modules/symptoms',
+  'modules/timeline',
+  'modules/costs',
+  'modules/files',
+  'modules/memos',
+  'modules/dates',
+  'modules/patient',
+  'modules/knowledge',
+  'modules/settings',
+  'modules/tags',
+  'app'
+];
 
 function build() {
   let html = read('index.html');
+  // 校验 index.html 的 <script src="js/..."> 与 scripts 白名单 1:1 顺序一致
+  const htmlScripts = [...html.matchAll(/<script src="js\/([^"]+)\.js"><\/script>/g)].map(m => m[1]);
+  if (htmlScripts.length !== scripts.length || htmlScripts.some((s, i) => s !== scripts[i])) {
+    console.error('构建中止：index.html 的 script 列表与 build.mjs 不一致！');
+    console.error('  index.html:', htmlScripts.join(', '));
+    console.error('  build.mjs :', scripts.join(', '));
+    process.exit(1);
+  }
+
   html = html.replace('<link rel="stylesheet" href="css/style.css">', () => '<style>\n' + read('css/style.css') + '\n</style>');
   for (const f of scripts) {
     const tag = `<script src="js/${f}.js"></script>`;
